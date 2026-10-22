@@ -9,3 +9,4 @@ Require sem_params_of_arch_extra.
 Require wint_int.
 Require toec_prog.
 Require type_checking.
+Require safety.
