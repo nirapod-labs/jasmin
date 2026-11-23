@@ -33,10 +33,6 @@ Context {call_conv : calling_convention} {vinfo : one_varmap.veneer_info}
 
 Let fl := sv_of_list fst x86_clear_flags.
 
-Lemma eq_ex_fl_set (vm : Vm.t) x v :
-  Sv.In x fl -> vm =[\ fl ] vm.[x <- v].
-Proof. by move=> hx y hy; rewrite Vm.setP_neq //; apply/eqP => ?; subst y. Qed.
-
 Lemma x86_clear_regP : cr_zero_spec fl x86_clear_reg.
 Proof.
   move=> x i; rewrite /x86_clear_reg.
