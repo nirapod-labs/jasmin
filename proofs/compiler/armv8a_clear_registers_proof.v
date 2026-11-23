@@ -92,15 +92,14 @@ Proof.
   exact: armv8a_clear_flagsP.
 Qed.
 
-Lemma armv8a_clear_registers_cmd_no_ext_lbl crs xs cmd vars :
+Lemma armv8a_clear_registers_cmd_no_lbl crs xs cmd vars :
   armv8a_clear_registers_cmd crs xs = ok (cmd, vars) ->
-  label_in_lcmd cmd = [::].
+  all (fun i => is_not_label (li_i i)) cmd.
 Proof.
   rewrite /armv8a_clear_registers_cmd.
   case: xs => [//|r rs].
   t_xrbindP=> cs hcs <- _.
-  apply: label_in_lcmd_not_label.
-  rewrite all_cat; apply/andP; split; last by case: crs.
+  rewrite all_map all_cat; apply/andP; split; last by case: crs.
   elim: (mapM_Forall2 hcs) => // x i xs' cs' + _ ih.
   rewrite /= ih andbT /armv8a_clear_reg.
   by case: eqP => // _ [<-].
@@ -109,7 +108,7 @@ Qed.
 Lemma armv8a_hcrparams : h_clear_registers_params armv8a_crparams.
 Proof.
   split.
-  + exact: armv8a_clear_registers_cmd_no_ext_lbl.
+  + exact: armv8a_clear_registers_cmd_no_lbl.
   exact: armv8a_clear_registers_cmdP.
 Qed.
 

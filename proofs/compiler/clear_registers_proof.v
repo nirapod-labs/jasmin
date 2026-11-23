@@ -81,25 +81,33 @@ Definition cr_cmd_spec (xs : seq var) (flags : seq (var * bool)) cmd vars : Prop
       & forall f b, (f, b) \in flags -> vm'.[f] = Vbool b
     ].
 
+Definition is_not_label (i : linstr_r) : bool :=
+  if i is Llabel _ _ then false else true.
+
 Record h_clear_registers_params (crp : clear_registers_params) :=
   {
-    hcrp_cmd_no_ext_lbl : forall crs xs cmd vars,
+    hcrp_cmd_no_lbl : forall crs xs cmd vars,
       crp.(crp_cmd) crs xs = ok (cmd, vars) ->
-      label_in_lcmd cmd = [::];
+      all (fun i => is_not_label (li_i i)) cmd;
 
     hcrp_cmdP : forall crs xs cmd vars,
       crp.(crp_cmd) crs xs = ok (cmd, vars) ->
       cr_cmd_spec xs crp.(crp_flags) cmd vars;
   }.
 
-Definition is_not_label (i : linstr_r) : bool :=
-  if i is Llabel _ _ then false else true.
-
-Lemma label_in_lcmd_not_label (cs : seq linstr_r) :
-  all is_not_label cs ->
-  label_in_lcmd (map (MkLI dummy_instr_info) cs) = [::].
+Lemma label_in_lcmd_not_label (cmd : lcmd) :
+  all (fun i => is_not_label (li_i i)) cmd ->
+  label_in_lcmd cmd = [::].
 Proof.
-  elim: cs => [|i cs ih] //= /andP [hi /ih {}ih].
+  elim: cmd => [|[ii i] cmd ih] //= /andP [hi /ih {}ih].
+  by case: i hi.
+Qed.
+
+Lemma not_has_label (cmd : lcmd) lbl :
+  all (fun i => is_not_label (li_i i)) cmd ->
+  ~~ has (is_label lbl) cmd.
+Proof.
+  elim: cmd => [|[ii i] cmd ih] //= /andP [hi /ih {}ih].
   by case: i hi.
 Qed.
 
@@ -289,7 +297,7 @@ Proof using hcrparams.
   + exists [::]; split => //.
     by case: lfd => > /=; rewrite /map_lfundef /= cats0.
   exists cmd; split => //.
-  exact: hcrparams.(hcrp_cmd_no_ext_lbl) hcmd.
+  exact/label_in_lcmd_not_label/(hcrparams.(hcrp_cmd_no_lbl) hcmd).
 Qed.
 
 Lemma find_instrP lp lp' s i :
@@ -560,6 +568,116 @@ Proof using hcrparams.
   move=> hcrlp hlfd s1 s2 heq.
   apply: xrutt_facts.xrutt_weaken (iclear_registers_lprogP hcrlp hlfd heq) => //.
   by move=> ?? [].
+Qed.
+
+(* Same fact, as a property of the compiled program alone. It holds for
+   every run of the compiled export that returns, whatever the source does. *)
+
+Notation lutt := (core_logics.lutt (fun _ _ => True) (fun _ _ _ => True)).
+
+Lemma lutt_iresult_error {T} (Q : T -> Prop) (e : error) :
+  lutt Q (iresult (Error e) : itree E T).
+Proof. by rewrite /iresult /Exception.throw /=; apply core_logics.lutt_Vis => // -[]. Qed.
+
+Section UNARY.
+
+Context (lp' : lprog)
+        (fn : funname)
+        (lfd : lfundef)
+        (cmd : lcmd)
+        (hget' : get_fundef (lp_funcs lp') fn = Some (map_lfundef (cat^~ cmd) lfd))
+        (hnolbl : all (fun i => is_not_label (li_i i)) cmd).
+
+Lemma eval_jump_bound r s s' :
+  eval_jump lp' r s = ok s' ->
+  lfn s' = fn ->
+  lpc s' <= size (lfd_body lfd).
+Proof using hget' hnolbl.
+  case: r => fn' lbl; rewrite /eval_jump.
+  case hg: get_fundef => [fd|//] /=.
+  t_xrbindP=> pc + <- /= ?; subst fn'.
+  move: hg; rewrite hget' => -[<-] /=.
+  rewrite /find_label find_cat size_cat.
+  case hb: has.
+  + by case: ifP => // _ [<-]; rewrite has_find in hb.
+  by rewrite (hasNfind (not_has_label lbl hnolbl)) ltnn.
+Qed.
+
+Lemma step_bound s s' :
+  step lp' s = ok s' ->
+  (lfn s = fn -> lpc s < size (lfd_body lfd)) ->
+  lfn s' = fn -> lpc s' <= size (lfd_body lfd).
+Proof using hget' hnolbl.
+  rewrite /step /find_instr.
+  case hget1 : get_fundef => [lfd1 | //].
+  case honth: oseq.onth => [i | //].
+  rewrite /eval_instr => + hb.
+  case: li_i; t_xrbindP.
+  + by move=> *; subst s'; apply: hb; assumption.
+  + move=> > _ [[??]?] _; t_xrbindP => *; subst s'.
+    by apply: hb; assumption.
+  + by move=> [x|] r; t_xrbindP => *; apply: eval_jump_bound; eauto.
+  + by move=> *; apply: eval_jump_bound; eauto.
+  + by move=> *; subst s'; apply: hb; assumption.
+  + by move=> *; subst s'; apply: hb; assumption.
+  + by move=> *; apply: eval_jump_bound; eauto.
+  + by move=> *; apply: eval_jump_bound; eauto.
+  + by move=> *; subst s'; apply: hb; assumption.
+  move=> ?? [].
+  + by move=> *; apply: eval_jump_bound; eauto.
+  by move=> > _ _ [?]; subst s'; apply: hb; assumption.
+Qed.
+
+End UNARY.
+
+Lemma clear_registers_exportcall_cleared_all lp lp' fn lfd s :
+  clear_registers_lprog lp = ok lp' ->
+  get_fundef lp.(lp_funcs) fn = Some lfd ->
+  lutt (fun s' => cr_cleared lp fn lfd (evm s')) (ilsem_exportcall lp' fn s).
+Proof using hcrparams.
+  move=> hcrlp hlfd.
+  have [lfd' hcr hlfd'] := clear_registers_lprog_get_fundef hcrlp hlfd.
+  rewrite /ilsem_exportcall hlfd' /= bind_ret_l.
+  have [[? hnone] | [crs [cmd [vars [hcrs hexport hcmd hdisj ?]]]]] :=
+    clear_registers_lfdE hcr; subst lfd'.
+  + apply: core_logics.lutt_weaken (core_logics.lutt_true _) => // s' _ hc hex.
+    by case: hnone => [// | /negP].
+  have hnolbl := hcrparams.(hcrp_cmd_no_lbl) hcmd.
+  rewrite (_ : lfd_export (map_lfundef _ lfd) = lfd_export lfd) // hexport /=.
+  rewrite bind_ret_l.
+  apply: (core_logics.lutt_bind (R := fun s' => cr_cleared lp fn lfd (lvm s'))).
+  + rewrite /ilsem (split_while (endpc lp fn)).
+    apply: (core_logics.lutt_bind
+      (R := fun s1 => lfn s1 = fn /\ lpc s1 = size (lfd_body lfd))).
+    + apply: (core_logics.lutt_iter
+        (I := fun s1 => lfn s1 = fn -> lpc s1 <= size (lfd_body lfd))) => //.
+      move=> s1 hI; rewrite /while_body; case: ifP => hc.
+      + rewrite /istep; case hstep: step => [s2|e] /=; last first.
+        + apply: (core_logics.lutt_bind (R := fun _ => False)) => //.
+          exact: lutt_iresult_error.
+        rewrite bind_ret_l; apply core_logics.lutt_Ret => /=.
+        apply: (step_bound hlfd' hnolbl hstep) => hfn.
+        move/andP: hc => [+ _]; rewrite /endpc hfn eqxx hlfd /=.
+        by have := hI hfn; rewrite leq_eqVlt => /orP [/eqP -> | ->]; rewrite ?eqxx.
+      apply core_logics.lutt_Ret => /=.
+      move: hc; rewrite /endpc hlfd hlfd' /= size_cat.
+      case: eqP => // hfn; rewrite -hfn in hI.
+      have := hI erefl; rewrite -hfn.
+      rewrite leq_eqVlt => /orP [/eqP -> _ | hlt]; first by split.
+      by rewrite (ltn_eqF hlt) (ltn_eqF (ltn_addr _ hlt)).
+    move=> s1 [hfn hpc].
+    have hlin : is_linear_of lp' fn (lfd_body lfd ++ cmd).
+    + by rewrite /is_linear_of; eauto.
+    have [vm'' [hsem _ hzero hflags]] :=
+      hcrp_cmdP hcrparams hcmd hlin hfn hpc.
+    have /= := [elaborate lsem_n_ilsem hsem].
+    rewrite /ilsem => ->.
+    rewrite unfold_while /endpc /= hfn eqxx hlfd' /= size_cat eqxx /=.
+    by apply core_logics.lutt_Ret => _ _; split.
+  move=> s' hs'; case: allP => _ /=.
+  + by rewrite bind_ret_l; apply core_logics.lutt_Ret.
+  apply: (core_logics.lutt_bind (R := fun _ => False)) => //.
+  exact: lutt_iresult_error.
 Qed.
 
 End ITREE.

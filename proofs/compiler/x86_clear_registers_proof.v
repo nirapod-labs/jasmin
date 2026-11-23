@@ -108,15 +108,14 @@ Proof.
   exact: x86_clear_flagsP.
 Qed.
 
-Lemma x86_clear_registers_cmd_no_ext_lbl crs xs cmd vars :
+Lemma x86_clear_registers_cmd_no_lbl crs xs cmd vars :
   x86_clear_registers_cmd crs xs = ok (cmd, vars) ->
-  label_in_lcmd cmd = [::].
+  all (fun i => is_not_label (li_i i)) cmd.
 Proof.
   rewrite /x86_clear_registers_cmd.
   case: [seq _ <- _ | _] => [//|r rs].
   t_xrbindP=> cs hcs <- _.
-  apply: label_in_lcmd_not_label.
-  rewrite all_cat; apply/andP; split; last by case: crs.
+  rewrite all_map all_cat; apply/andP; split; last by case: crs.
   elim: (mapM_Forall2 hcs) => // x i xs' cs' + _ ih.
   rewrite /= ih andbT /x86_clear_reg.
   by case: eqP => _; [move=> [<-] | case: eqP => _ // [<-]].
@@ -125,7 +124,7 @@ Qed.
 Lemma x86_hcrparams : h_clear_registers_params x86_crparams.
 Proof.
   split.
-  + exact: x86_clear_registers_cmd_no_ext_lbl.
+  + exact: x86_clear_registers_cmd_no_lbl.
   exact: x86_clear_registers_cmdP.
 Qed.
 
