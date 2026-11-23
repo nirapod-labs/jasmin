@@ -50,6 +50,7 @@ Require Import
   stack_zeroization_proof
   wint_word_proof
 .
+Require clear_registers_proof.
 
 Require Import
   arch_decl
@@ -290,9 +291,12 @@ Lemma compiler_back_end_meta entries (p: sprog) (tp: lprog) :
 Proof using sc_sem.
   rewrite /compiler_back_end; t_xrbindP => _ _ lp ok_lp.
   move=> _ zp ok_zp.
+  move=> _ cp ok_cp.
   move=> _ tp' ok_tp.
   move=> _ ?; subst tp'.
   have! [<- [<- [<- _]]] := (tunnel_program_invariants ok_tp).
+  have! [<- <- <-] :=
+    (clear_registers_proof.clear_registers_lprog_invariants ok_cp).
   have! [<- <- <-] := (stack_zeroization_lprog_invariants ok_zp).
   split.
   - exact: lp_ripE ok_lp.
@@ -332,6 +336,7 @@ Proof using.
   rewrite /compiler_back_end_to_asm /compiler_back_end.
   t_xrbindP => ? /allMP ok_export _ lp ok_lp.
   move=> _ zp ok_zp.
+  move=> _ cp ok_cp.
   move=> _ tp ok_tp.
   move=> _ <- ok_xp /InP ok_fn M S.
   move => fd get_fd.
@@ -339,11 +344,15 @@ Proof using.
   split; last by rewrite export.
   have! get_lfd := (get_fundef_p' ok_lp get_fd).
   have! [zfd ok_zfd get_zfd] := (stack_zeroization_lprog_get_fundef ok_zp get_lfd).
-  have! get_tfd := (get_fundef_tunnel_program ok_tp get_zfd).
+  have! [cfd ok_cfd get_cfd] :=
+    (clear_registers_proof.clear_registers_lprog_get_fundef ok_cp get_zfd).
+  have! get_tfd := (get_fundef_tunnel_program ok_tp get_cfd).
   have! [fd' get_fd'] := (ok_get_fundef ok_xp get_tfd).
   case/assemble_fdI => _ _ [] ? [] ? [] ? [] _ _ _ ? _; subst fd'.
   move: get_fd' => /S /=.
   rewrite /lfd_total_stack /=.
+  have [ _ <- _ _ _ _ <- _ <- _] /= :=
+    clear_registers_proof.clear_registers_lfd_invariants ok_cfd.
   have [ _ <- _ _ _ _ <- _ <- _] /= := stack_zeroization_lfd_invariants ok_zfd.
   rewrite /allocatable_stack /sf_total_stack export.
   move: (wunsigned (stack_limit m)) (wunsigned (top_stack m)) (wunsigned (top_stack m')) M => L T T'.
@@ -382,7 +391,8 @@ Proof using sc_sem.
   t_xrbindP=> lp ok_lp ok_xp.
   move: ok_lp; rewrite /compiler_back_end.
   t_xrbindP=> hcheck _ lp1 ok_lp1 _ lp2.
-  move=> ok_lp2 _ lp3.
+  move=> ok_lp2 _ lpc.
+  move=> ok_lpc _ lp3.
   move=> ok_lp3 _.
   move=> ?; subst lp.
 
@@ -400,11 +410,15 @@ Proof using sc_sem.
   have get_lfd1 := [elaborate get_fundef_p' ok_lp1 get_sfd].
   have [lfd2 ok_lfd2 get_lfd2] := [elaborate
     stack_zeroization_lprog_get_fundef ok_lp2 get_lfd1].
-  have get_lfd3 := [elaborate get_fundef_tunnel_program ok_lp3 get_lfd2].
+  have [lfdc ok_lfdc get_lfdc] := [elaborate
+    clear_registers_proof.clear_registers_lprog_get_fundef ok_lpc get_lfd2].
+  have get_lfd3 := [elaborate get_fundef_tunnel_program ok_lp3 get_lfdc].
   have [xd get_xd ok_xd] := [elaborate ok_get_fundef ok_xp get_lfd3].
 
   exists sfd, xd.
   move/assemble_fdI: ok_xd => [_ _ [_ [_ [_ [_ _ _ {-2}-> _]]]]] /=.
+  move/clear_registers_proof.clear_registers_lfd_invariants: ok_lfdc
+    => [_ _ _ _ _ _ <- _ _ [_ <-]] /=.
   move/stack_zeroization_lfd_invariants: ok_lfd2 => [_ _ _ _ _ _ <- _ _ [_ <-]] /=.
   by split.
 Qed.
@@ -1334,6 +1348,7 @@ move=> /[dup] /compiler_back_end_meta
   [rip_tp_sp rsp_tp_sp gd_tp_sp].
 rewrite /compiler_back_end; t_xrbindP => ok_export checked_p lp ok_lp.
 move=> _ zp ok_zp.
+move=> _ cp ok_cp.
 move=> _ tp' ok_tp.
 move=> _ ?; subst tp'.
 move=> /InP ok_fn.
@@ -1402,15 +1417,26 @@ have := istack_zeroization_lprogP
   (wE := with_Error0) (hap_hszp haparams) _ ok_zp get_lfd.
 rewrite ([elaborate lp_rspE ok_lp]) -/szi => /(_ _ rsp_in_callee_saved) wsz.
 
+(* Register clearing *)
+have [cfd ok_cfd get_cfd] := [elaborate
+  clear_registers_proof.clear_registers_lprog_get_fundef ok_cp get_zfd ].
+have [rip_zp_cp rsp_zp_cp _] := [elaborate
+  clear_registers_proof.clear_registers_lprog_invariants ok_cp].
+have [_ al_cfd _ arg_cfd _ res_cfd exp_cfd cs_cfd stkmax_cfd _] := [elaborate
+  clear_registers_proof.clear_registers_lfd_invariants ok_cfd].
+have wcr := clear_registers_proof.iclear_registers_lprogP
+  (wE := with_Error0) (rE0 := HandlerContract) (hap_hcrp haparams) ok_cp
+  get_zfd.
+
 (* Tunneling *)
-have get_tfd := [elaborate get_fundef_tunnel_program ok_tp get_zfd].
-have [rip_zp_tp [rsp_zp_tp [globs_zp_tp _]]] := [elaborate
+have get_tfd := [elaborate get_fundef_tunnel_program ok_tp get_cfd].
+have [rip_cp_tp [rsp_cp_tp [globs_cp_tp _]]] := [elaborate
   it_tunneling_proof.tunnel_program_invariants ok_tp].
 set tfd := (X in _ = Some X) in get_tfd.
 
 exists tfd; split.
 - exact: get_tfd.
-- by rewrite /= -exp_zfd /= exp_sfd.
+- by rewrite /= -exp_cfd -exp_zfd /= exp_sfd.
 
 (* Tunneling first because it's equality. *)
 apply: wkequiv_io_eutt_r (tunnel_funcs ok_tp fn) _.
@@ -1423,16 +1449,16 @@ apply: (wkequiv_io_trans
 - move=> >.
   (* Avoid [=> //] to track hypotheses more easily. *)
   apply: (trans_pre_ovm_lin_sz rsp_tp_sp rip_tp_sp) get_sfd get_lfd.
-  + by rewrite rsp_lp_zp rsp_zp_tp.
-  + by rewrite rip_lp_zp rip_zp_tp.
-  + by rewrite -al_zfd.
-  + by rewrite -al_zfd.
-  + by rewrite -exp_zfd.
-  + by rewrite -exp_zfd.
-  + by rewrite -cs_zfd.
-  + by rewrite -stkmax_zfd.
-  + by rewrite -stkmax_zfd.
-  by rewrite -arg_zfd.
+  + by rewrite rsp_lp_zp rsp_zp_cp rsp_cp_tp.
+  + by rewrite rip_lp_zp rip_zp_cp rip_cp_tp.
+  + by rewrite -al_cfd -al_zfd.
+  + by rewrite -al_cfd -al_zfd.
+  + by rewrite -exp_cfd -exp_zfd.
+  + by rewrite -exp_cfd -exp_zfd.
+  + by rewrite -cs_cfd -cs_zfd.
+  + by rewrite -stkmax_cfd -stkmax_zfd.
+  + by rewrite -stkmax_cfd -stkmax_zfd.
+  by rewrite -arg_cfd -arg_zfd.
   (* Avoid [=> //] to track hypotheses more easily. *)
 - move=> >; apply: (trans_post_ovm_lin ok_lp ok_zfd _ get_sfd get_lfd).
   + by rewrite /szi; case: stack_zero_info => [[]|].
@@ -1441,9 +1467,9 @@ apply: (wkequiv_io_trans
   + reflexivity.
   + reflexivity.
   + reflexivity.
-  + by rewrite -al_zfd.
-  + by rewrite -res_zfd.
-  by rewrite -stkmax_zfd.
+  + by rewrite -al_cfd -al_zfd.
+  + by rewrite -res_cfd -res_zfd.
+  by rewrite -stkmax_cfd -stkmax_zfd.
 
 (* Linearization *)
 apply: (wkequiv_io_trans
@@ -1457,12 +1483,19 @@ apply: (wkequiv_io_trans
   + reflexivity.
   (* Avoid [=> //] to track hypotheses more easily. *)
 - move=> >; apply: trans_post_lin_sz.
-  + by rewrite al_zfd.
-  + by rewrite stkmax_zfd.
-  by rewrite res_zfd.
+  + by rewrite al_zfd al_cfd.
+  + by rewrite stkmax_zfd stkmax_cfd.
+  by rewrite res_zfd res_cfd.
 
-(* Stack zeroization *)
-exact: wsz.
+(* Stack zeroization and register clearing *)
+apply: (wkequiv_io_trans _ _ wsz wcr).
+- by move=> i1 i3 hpre; exists i3 => //; case: hpre => ? [_ <-].
+move=> i1 i2 i3 o1 o3 _ <-.
+move=> [o2 [ptr [hrsp hscs hres hmem]] [hscs' hmem' hres' _]].
+exists ptr; split=> //.
+- by rewrite hscs.
+- by move=> x hx; rewrite hres // hres' // -res_zfd.
+by rewrite -hmem'.
 Qed.
 
 End BACK_END.

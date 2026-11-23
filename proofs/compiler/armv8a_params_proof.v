@@ -51,7 +51,8 @@ Require Import
   armv8a_params_core
   armv8a_params_core_proof
   armv8a_params_common_proof
-  armv8a_stack_zeroization_proof.
+  armv8a_stack_zeroization_proof
+  armv8a_clear_registers_proof.
 Require Export armv8a_params.
 
 Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
@@ -1254,6 +1255,7 @@ Definition armv8a_h_params : h_architecture_params armv8a_params :=
     hap_hagp        := armv8a_hagparams;
     hap_hshp        := armv8a_hshp;
     hap_hszp        := armv8a_hszparams;
+    hap_hcrp        := armv8a_hcrparams;
     hap_is_move_opP := armv8a_is_move_opP;
   |}.
 

@@ -672,6 +672,7 @@ Definition riscv_h_params {dc : DirectCall} : h_architecture_params riscv_params
     hap_hagp        := riscv_hagparams;
     hap_hshp        := riscv_hshp;
     hap_hszp        := riscv_hszparams;
+    hap_hcrp        := clear_registers_proof.h_clear_registers_unsupported;
     hap_is_move_opP := riscv_is_move_opP;
   |}.
 

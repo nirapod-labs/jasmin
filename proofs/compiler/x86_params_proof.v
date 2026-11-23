@@ -35,7 +35,8 @@ Require Import
   x86
   x86_lowering
   x86_lowering_proof
-  x86_stack_zeroization_proof.
+  x86_stack_zeroization_proof
+  x86_clear_registers_proof.
 Require Export x86_params.
 
 Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
@@ -1017,6 +1018,7 @@ Definition x86_h_params {call_conv : calling_convention} {vinfo : one_varmap.ven
     hap_hagp        := x86_hagparams;
     hap_hshp        := x86_hshparams;
     hap_hszp        := x86_hszparams;
+    hap_hcrp        := x86_hcrparams;
     hap_is_move_opP := x86_is_move_opP;
   |}.
 
