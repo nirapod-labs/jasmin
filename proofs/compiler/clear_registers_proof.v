@@ -544,6 +544,24 @@ Proof using hcrparams.
   exact: (eq_ex_disjoint_eq_on heqvm' hres).
 Qed.
 
+(* At the return of an export compiled with the pass, every register that the
+   pass clears holds 0 on its full width and every flag has its fixed value.
+   As for the whole compiler, this holds for runs of the compiled program
+   whose source run does not fail. *)
+Lemma clear_registers_exportcall_cleared lp lp' fn lfd :
+  clear_registers_lprog lp = ok lp' ->
+  get_fundef lp.(lp_funcs) fn = Some lfd ->
+  wkequiv_io
+    (fun s1 s2 => s1 = s2)
+    (ilsem_exportcall lp fn)
+    (ilsem_exportcall lp' fn)
+    (fun _ _ _ s2' => cr_cleared lp fn lfd (evm s2')).
+Proof using hcrparams.
+  move=> hcrlp hlfd s1 s2 heq.
+  apply: xrutt_facts.xrutt_weaken (iclear_registers_lprogP hcrlp hlfd heq) => //.
+  by move=> ?? [].
+Qed.
+
 End ITREE.
 
 End CLEAR_REGISTERS.
