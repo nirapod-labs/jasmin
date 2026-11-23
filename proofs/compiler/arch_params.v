@@ -5,6 +5,7 @@ Require Import
   arch_decl
   arch_extra.
 Require
+  clear_registers
   linearization
   lowering
   stack_alloc_params
@@ -67,6 +68,9 @@ Record architecture_params
 
     (* Stack zeroization parameters. See stack_zeroization.v *)
     ap_szp : stack_zeroization.stack_zeroization_params;
+
+    (* Register clearing parameters. See clear_registers.v *)
+    ap_crp : clear_registers.clear_registers_params;
 
     (* ------------------------------------------------------------------------ *)
     (* Shared across multiple passes. *)

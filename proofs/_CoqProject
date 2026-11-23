@@ -88,6 +88,8 @@ compiler/array_copy.v
 compiler/array_copy_proof.v
 compiler/array_init.v
 compiler/array_init_proof.v
+compiler/clear_registers.v
+compiler/clear_registers_proof.v
 compiler/compiler_util.v
 compiler/compiler.v
 compiler/constant_prop.v

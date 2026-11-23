@@ -498,6 +498,7 @@ let compile (type reg regx xreg rflag cond asm_op extra_op)
       Compiler.spill_to_mmx;
       Compiler.slh_info;
       Compiler.stack_zero_info = szs_of_fn;
+      Compiler.clear_registers_info = (fun _ -> !Glob_options.clear_registers);
       Compiler.dead_vars_ufd;
       Compiler.dead_vars_sfd;
       Compiler.pp_sr;
