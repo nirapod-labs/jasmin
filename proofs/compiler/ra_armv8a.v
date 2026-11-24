@@ -40,11 +40,12 @@ Lemma armv8a_cr_cmd_ok : cr_cmd_ok armv8a_params.armv8a_crparams.
 Proof.
   move=> crs xs cmd vars /=; rewrite /armv8a_params.armv8a_clear_registers_cmd.
   case: xs => [ | r xs] //.
-  t_xrbindP => c hc <- _.
+  t_xrbindP => _ c hc <- _.
   rewrite all_map all_cat; apply/andP; split.
   + elim: (r :: xs) c hc => [ | x l ih] /= c; first by move=> [<-].
     t_xrbindP => i hi c' hc' <- /=; rewrite ih // andbT.
-    by move: hi; rewrite /armv8a_params.armv8a_clear_reg; case: ifP => _ // [<-].
+    move: hi; rewrite /armv8a_params.armv8a_clear_reg.
+    by case: ifP => _; [move=> [<-] | case: ifP => _ // [<-]].
   by case: crs.
 Qed.
 

@@ -1838,7 +1838,8 @@ Qed.
    the return of an export function [xfd]:
    - Every register of the clear list [crp_regs] that is neither
      callee-saved nor a result register of [xfd] holds 0 on its full width.
-     These are general registers and vector registers, XMM/YMM on x86-64.
+     These are general registers and vector registers, XMM/YMM on x86-64
+     and V0-V7 and V16-V31, all 128 bits, on ARMv8-A.
    - Every extra register in [xr] holds 0. Extra registers are [regx], MMX
      on x86-64. [xr] lists the registers of [crp_regs_if_written] that the
      pass clears, those that the export's code may write according to the
