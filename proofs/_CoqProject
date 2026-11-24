@@ -70,6 +70,7 @@ compiler/arm_stack_zeroization.v
 compiler/arm_stack_zeroization_proof.v
 compiler/arm.v
 compiler/armv8a.v
+compiler/armv8a_boundary_check.v
 compiler/armv8a_clear_registers_proof.v
 compiler/armv8a_decl.v
 compiler/armv8a_extra.v
@@ -89,6 +90,7 @@ compiler/array_copy.v
 compiler/array_copy_proof.v
 compiler/array_init.v
 compiler/array_init_proof.v
+compiler/boundary_check.v
 compiler/clear_registers.v
 compiler/clear_registers_proof.v
 compiler/compiler_util.v
@@ -165,6 +167,7 @@ compiler/unrolling.v
 compiler/unrolling_proof.v
 compiler/wint_word.v
 compiler/wint_word_proof.v
+compiler/x86_boundary_check.v
 compiler/x86_clear_registers_proof.v
 compiler/x86_decl.v
 compiler/x86_extra.v
