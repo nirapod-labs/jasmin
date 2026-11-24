@@ -96,6 +96,7 @@ Variant x86_op : Type :=
 | MOVX  of wsize
 | POR
 | PADD of velem & wsize (* parallel addition *)
+| EMMS                  (* empty the MMX state, back to x87 mode *)
 
   (* SSE instructions *)
 | MOVD     of wsize (* MOVD/MOVQ to wide registers *)
@@ -2154,6 +2155,15 @@ Definition Ox86_RDPMC_instr :=
    , ("RDPMC"%string, primM RDPMC) (* jasmin concrete syntax *)
   ).
 
+(* EMMS marks every x87 register empty in the x87 tag word, which takes the
+   x87 unit out of MMX mode. MMX instructions mark them all valid. The
+   System V ABI requires x87 mode at function entry and return, so a function
+   that uses MMX registers must execute EMMS before it returns. This model has
+   no tag word, and EMMS does not change MMX registers, so here EMMS has no
+   effect. *)
+Definition Ox86_EMMS_instr :=
+  mk_instr_pp "EMMS" [::] [::] [::] [::] MSB_CLEAR tt [:: [::] ] 0 NOT_DOIT (primM EMMS) (pp_name "emms" U8).
+
 (* Fences & cache-related instructions *)
 Definition Ox86_CLFLUSH_instr :=
   mk_instr_pp "CLFLUSH" [:: lword Uptr ] [::] [:: Ec 0 ] [::] MSB_CLEAR (λ _, tt) [:: [:: m ] ] 1 NOT_DOIT (primM CLFLUSH) (pp_name "clflush" U8).
@@ -2366,6 +2376,7 @@ Definition x86_instr_desc o : instr_desc_t :=
   | MOVX sz            => Ox86_MOVX_instr.1 sz
   | POR                => Ox86_POR_instr.1
   | PADD ve sz         => Ox86_PADD_instr.1 ve sz
+  | EMMS               => Ox86_EMMS_instr.1
   | MOVD sz            => Ox86_MOVD_instr.1 sz
   | MOVV sz            => Ox86_MOVV_instr.1 sz
   | VMOV sz            => Ox86_VMOV_instr.1 sz
@@ -2524,6 +2535,7 @@ Definition x86_prim_string :=
    Ox86_MOVX_instr.2;
    Ox86_POR_instr.2;
    Ox86_PADD_instr.2;
+   Ox86_EMMS_instr.2;
    Ox86_MOVD_instr.2;
    Ox86_MOVV_instr.2;
    Ox86_VMOV_instr.2;
