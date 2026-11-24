@@ -1498,6 +1498,42 @@ exists ptr; split=> //.
 by rewrite -hmem'.
 Qed.
 
+(* Tunneling changes neither the writes nor the calls of a function, hence
+   not the registers that register clearing clears. *)
+Lemma tunnel_lcmd_written fn c :
+  clear_registers.lcmd_written (tunneling.tunnel_lcmd fn c)
+  = clear_registers.lcmd_written c.
+Proof.
+rewrite /tunneling.tunnel_lcmd /tunneling.tunnel_engine /tunneling.tunnel_head.
+move: (tunneling.tunnel_plan _ _ _) => uf.
+rewrite /clear_registers.lcmd_written; elim: c => //= -[ii i] c ->.
+by case: i => // -[fn' l] /=; case: eqP.
+Qed.
+
+Lemma tunnel_lcmd_callees fn c :
+  clear_registers.lcmd_callees (tunneling.tunnel_lcmd fn c)
+  = clear_registers.lcmd_callees c.
+Proof.
+rewrite /tunneling.tunnel_lcmd /tunneling.tunnel_engine /tunneling.tunnel_head.
+move: (tunneling.tunnel_plan _ _ _) => uf.
+rewrite /clear_registers.lcmd_callees; elim: c => //= -[ii i] c ->.
+by case: i => // -[fn' l] /=; case: eqP.
+Qed.
+
+Lemma cleared_regs_tunnel crp lp fn lfd :
+  clear_registers.cleared_regs crp (tunneling.tunnel_lprog lp) fn
+    (tunneling.tunnel_lfundef fn lfd)
+  = clear_registers.cleared_regs crp lp fn lfd.
+Proof.
+apply: clear_registers_proof.cleared_regs_ext => //.
+- by rewrite /tunneling.tunnel_lprog /= /tunneling.tunnel_funcs size_map.
+move=> f.
+rewrite /tunneling.tunnel_lprog /= /tunneling.tunnel_funcs /get_fundef.
+elim: (lp_funcs lp) => [|[g fd] fs ih] //=.
+case: eqP => //= _.
+by rewrite tunnel_lcmd_callees tunnel_lcmd_written.
+Qed.
+
 (* Register clearing on the final linear program, after tunneling. Every run
    of [fn] that returns has its cleared registers at 0 and its flags at
    their fixed values. It is a property of [tp] alone, for every initial
@@ -1518,10 +1554,6 @@ move=> _ cp ok_cp.
 move=> _ tp' ok_tp.
 move=> _ ?; subst tp'.
 move=> get_tfd s.
-have [_ [rsp_cp_tp _]] := [elaborate
-  it_tunneling_proof.tunnel_program_invariants ok_tp].
-have [_ rsp_zp_cp _] := [elaborate
-  clear_registers_proof.clear_registers_lprog_invariants ok_cp].
 have heq : isem_linear cp fn s ≈ isem_linear tp fn s.
 - exact: [elaborate tunnel_funcs ok_tp fn s].
 rewrite -heq /isem_linear.
@@ -1535,15 +1567,16 @@ case get_zfd: get_fundef => [zfd|]; last first.
 move=> [cfd ok_cfd get_cfd].
 have := [elaborate get_fundef_tunnel_program ok_tp get_cfd].
 rewrite get_tfd => -[?]; subst lfd.
-have [_ _ _ _ _ res_cfd exp_cfd _ _ _] := [elaborate
+have [_ _ _ _ _ _ exp_cfd _ _ _] := [elaborate
   clear_registers_proof.clear_registers_lfd_invariants ok_cfd].
 apply: lutt_weaken (clear_registers_proof.clear_registers_exportcall_cleared_all
   (wE := with_Error0) (hap_hcrp haparams) s ok_cp get_zfd) => //.
 move=> s' hcl hcrs hexp.
 have [hregs hflags] := hcl hcrs (etrans exp_cfd hexp).
-split=> // x hx; apply: hregs; move: hx.
-rewrite /clear_registers.cleared_regs /clear_registers.cr_kept /=.
-by rewrite rsp_zp_cp rsp_cp_tp res_cfd.
+split=> // x hx; apply: hregs.
+apply: (clear_registers_proof.cleared_regs_clear_registers ok_cp get_zfd get_cfd).
+move: ok_tp hx; rewrite /tunneling.tunnel_program; case: ifP => // _ [<-].
+by rewrite cleared_regs_tunnel.
 Qed.
 
 End BACK_END.
@@ -1610,16 +1643,22 @@ move: hnb; case: r => //= ?; by rewrite truncate_word_u.
 Qed.
 
 (* Register state that register clearing, in clear_registers.v, fixes at
-   the return of an export function [xfd]. Every register of the clear list
-   [crp_regs] that is neither callee-saved nor a result register of [xfd]
-   holds 0 on its full width, and every flag of [crp_flags] holds its fixed
-   value.
-   - General and vector registers, XMM/YMM on x86-64, are covered.
-   - MMX registers, [regx], are not. The pass does not clear them, since
-     writing them switches the x87 unit to MMX mode.
-   - Callee-saved registers are absent. [iasmsem_exportcall] itself checks
-     that they hold their initial values at the return. *)
-Definition ideal_regs (xfd : asm_fundef) (t' : asmmem) : Prop :=
+   the return of an export function [xfd]:
+   - Every register of the clear list [crp_regs] that is neither
+     callee-saved nor a result register of [xfd] holds 0 on its full width.
+     These are general registers and vector registers, XMM/YMM on x86-64.
+   - Every extra register in [xr] holds 0. Extra registers are [regx], MMX
+     on x86-64. [xr] lists the registers of [crp_regs_if_written] that the
+     pass clears, those that the export's code may write according to the
+     syntactic analysis [clear_registers.cleared_written_regs]. This
+     definition does not state that the export leaves the others unchanged.
+   - Every flag of [crp_flags] holds its fixed value.
+   Callee-saved registers are absent. [iasmsem_exportcall] itself checks that
+   they hold their initial values at the return.
+   On x86-64, the pass also executes EMMS after clearing MMX registers, so
+   that the x87 unit is in x87 mode at the return. This model has no x87 tag
+   word, so this fact is not stated here. *)
+Definition ideal_regs (xr : seq var) (xfd : asm_fundef) (t' : asmmem) : Prop :=
   let crp := ap_crp aparams in
   let kept r := (r \in callee_saved) || (r \in xfd.(asm_fd_res)) in
   [/\ forall r : reg_t,
@@ -1628,6 +1667,7 @@ Definition ideal_regs (xfd : asm_fundef) (t' : asmmem) : Prop :=
     , forall r : xreg_t,
         to_var r \in clear_registers.crp_regs crp -> ~~ kept (AXReg r) ->
         t'.(asm_xreg) r = 0%R
+    , forall r : regx_t, to_var r \in xr -> t'.(asm_regx) r = 0%R
     & forall (f : rflag_t) b,
         (to_var f, b) \in clear_registers.crp_flags crp -> t'.(asm_flag) f = Def b ].
 
@@ -1641,9 +1681,10 @@ Lemma lom_eqv_ideal_regs rip_id (lp : lprog) fn lfd xfd ls xm :
     (clear_registers_info cparams) lp fn lfd (evm ls) ->
   clear_registers_info cparams fn <> None ->
   lfd_export lfd ->
-  ideal_regs xfd xm.
+  ideal_regs (clear_registers.cleared_written_regs (ap_crp aparams) lp fn lfd)
+    xfd xm.
 Proof.
-move=> hrsp hres [_ _ _ _ R _ X F] hcl hcrs hexp.
+move=> hrsp hres [_ _ _ _ R RX X F] hcl hcrs hexp.
 have [hregs hflags] := hcl hcrs hexp.
 have hkept : forall a,
     (forall a', var_of_asm_typed_reg a' = var_of_asm_typed_reg a -> a' = a) ->
@@ -1652,7 +1693,8 @@ have hkept : forall a,
     clear_registers_proof.cleared (evm ls) (var_of_asm_typed_reg a).
 - move=> a hinj hin; rewrite negb_or => /andP [hncs hnres].
   apply: hregs.
-  rewrite /clear_registers.cleared_regs mem_filter hin andbT.
+  rewrite /clear_registers.cleared_regs mem_cat mem_filter hin andbT.
+  apply/orP; left.
   have hcs : forall a', a' \in callee_saved ->
       var_of_asm_typed_reg a' <> var_of_asm_typed_reg a.
   + by move=> a' ha' /hinj ?; subst a'; rewrite ha' in hncs.
@@ -1678,6 +1720,11 @@ split.
     hkept (AXReg r) (fun a' h => to_var_typed_xreg (esym h)) hin hnk.
   case: hty => ?; subst ws.
   by have := X r; rewrite hv /= => /word_uincl_eq <-.
+- move=> r hin.
+  have [ws [/= hty hv]] : clear_registers_proof.cleared (evm ls) (to_var r).
+  + by apply: hregs; rewrite /clear_registers.cleared_regs mem_cat hin orbT.
+  case: hty => ?; subst ws.
+  by have := RX r; rewrite hv /= => /word_uincl_eq <-.
 move=> f b hin.
 have := F f; rewrite (hflags _ _ hin).
 by case: (asm_flag xm f) => [b'|] //= ->.
@@ -1719,6 +1766,16 @@ Definition back_end_to_asm_post fn xfd (s : fstate) (t : asmmem) (s' : fstate) (
     & zeroized_s fn ms mt mt'
   ].
 
+(* Extra registers that register clearing sets to 0 in [fn], as in
+   [ideal_regs], computed on the linear program that the back end produces
+   from [sp] and assembles. *)
+Definition back_end_cleared_written fn : seq var :=
+  if compiler_back_end aparams cparams entries sp is Ok lp then
+    if get_fundef lp.(lp_funcs) fn is Some lfd then
+      clear_registers.cleared_written_regs (ap_crp aparams) lp fn lfd
+    else [::]
+  else [::].
+
 (* [back_end_to_asm_post], and [ideal_regs] when register clearing is enabled
    for [fn]. *)
 Lemma it_compiler_back_end_to_asm_crP {fn} :
@@ -1733,7 +1790,8 @@ Lemma it_compiler_back_end_to_asm_crP {fn} :
           (isem_asm xp fn)
           (fun s t s' t' =>
              back_end_to_asm_post fn xfd s t s' t'
-             /\ (clear_registers_info cparams fn <> None -> ideal_regs xfd t'))
+             /\ (clear_registers_info cparams fn <> None ->
+                 ideal_regs (back_end_cleared_written fn) xfd t'))
    ].
 Proof using haparams.
 rewrite /compiler_back_end_to_asm; t_xrbindP=> lp ok_lp ok_xp ok_fn.
@@ -1813,7 +1871,11 @@ apply: (
   exact: Meq.
 - move=> fs ls xm fs' xm' _ [_ Meq] [ls' [hcl [hvals hmm' hscs' hzero]] Meq'].
   split; last first.
-  + move=> hcrs; apply: (lom_eqv_ideal_regs _ _ Meq' hcl hcrs lfd_export).
+  + move=> hcrs.
+    have -> : back_end_cleared_written fn
+              = clear_registers.cleared_written_regs (ap_crp aparams) lp fn lfd.
+    * by rewrite /back_end_cleared_written ok_lp /= get_lfd.
+    apply: (lom_eqv_ideal_regs _ _ Meq' hcl hcrs lfd_export).
     * exact: ok_lp_rsp.
     by rewrite hxfd.
   split.
@@ -1904,6 +1966,15 @@ Definition full_post fn xfd (s : fstate) (t : asmmem) (s' : fstate) (t' : asmmem
     , List.Forall2 (value_in_mem mt') (take n ress) (take n argt)
     & values_uincl (drop n ress) rest ].
 
+(* Extra registers that register clearing sets to 0 in [fn], as in
+   [ideal_regs]. They are those of [crp_regs_if_written], MMX on x86-64,
+   that the compiled linear code of [fn], or of a function it calls, may
+   write. *)
+Definition cleared_written fn : seq var :=
+  if compiler_front_end aparams cparams entries up is Ok sp then
+    back_end_cleared_written entries sp fn
+  else [::].
+
 (* [full_post], and [ideal_regs] when register clearing is enabled for [fn].
    [it_compile_prog_to_asmP] and [it_compile_prog_to_asm_ideal_regsP] are
    its two halves. *)
@@ -1919,7 +1990,8 @@ Lemma it_compile_prog_to_asm_crP {fn} :
           (isem_asm xp fn)
           (fun s t s' t' =>
              full_post fn xfd s t s' t'
-             /\ (clear_registers_info cparams fn <> None -> ideal_regs xfd t'))
+             /\ (clear_registers_info cparams fn <> None ->
+                 ideal_regs (cleared_written fn) xfd t'))
    ].
 Proof using haparams.
 rewrite /compile_prog_to_asm; t_xrbindP => sp ok_sp ok_xp ok_fn.
@@ -2080,7 +2152,7 @@ apply: xrutt_weaken_v1;
 - move=> T1 T2 e1 t1 e2 t2 hpost T3 e3 [hpre3 hpre13] hpre32.
   by case: e1 t1 hpost hpre13 => //.
 - move=> fs' xm' [] fs_sp' h_fe_post [hinv' [h_be_post' hcr]].
-  split; last exact: hcr.
+  split; last by rewrite /cleared_written ok_sp; exact: hcr.
   have h_be_post := conj hinv' h_be_post'.
   clear hinv' h_be_post' hcr.
   split.
@@ -2172,7 +2244,8 @@ Lemma it_compile_prog_to_asm_ideal_regsP {fn} :
           (full_pre fn xfd)
           (isem_unit up fn)
           (isem_asm xp fn)
-          (fun s t s' t' => full_post fn xfd s t s' t' /\ ideal_regs xfd t')
+          (fun s t s' t' =>
+             full_post fn xfd s t s' t' /\ ideal_regs (cleared_written fn) xfd t')
    ].
 Proof using haparams.
 move=> ok_xp ok_fn hcrs.

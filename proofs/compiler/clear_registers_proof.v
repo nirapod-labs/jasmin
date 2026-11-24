@@ -51,6 +51,107 @@ Proof.
   by rewrite Vm.setP_eq (hty f1 b1) // in_cons eqxx.
 Qed.
 
+(* -------------------------------------------------------------------- *)
+(* Facts on the analysis of registers that an export may write. *)
+
+Section WRITTEN.
+
+Context
+  {asm_op : Type} {asmop : asmOp asm_op}
+  {ovmi : one_varmap_info}.
+
+Lemma lcmd_written_cat c1 c2 :
+  Sv.Equal (lcmd_written (c1 ++ c2))
+    (Sv.union (lcmd_written c1) (lcmd_written c2)).
+Proof.
+  rewrite /lcmd_written; elim: c1 => [|i c1 ih] /=; first by SvD.fsetdec.
+  by move: ih; SvD.fsetdec.
+Qed.
+
+Lemma lcmd_callees_cat c1 c2 :
+  lcmd_callees (c1 ++ c2) = lcmd_callees c1 ++ lcmd_callees c2.
+Proof. by rewrite /lcmd_callees pmap_cat. Qed.
+
+Lemma cr_writtenP unknown lp root x :
+  Sv.In x (cr_written unknown lp root) <->
+  exists2 f, f \in cr_reach lp root & Sv.In x (cr_fn_written unknown lp root f).
+Proof.
+  rewrite /cr_written; elim: (cr_reach lp root) => [|f fs ih] /=.
+  + split; last by case.
+    by move=> h; exfalso; SvD.fsetdec.
+  rewrite Sv.union_spec ih; split.
+  + case=> [h | [g hg h]].
+    * by exists f => //; rewrite mem_head.
+    by exists g => //; rewrite in_cons hg orbT.
+  case=> g; rewrite in_cons => /orP [/eqP -> | hg] h; first by left.
+  by right; exists g.
+Qed.
+
+Lemma cr_reach_ext lp1 lp2 root :
+  size lp1.(lp_funcs) = size lp2.(lp_funcs) ->
+  cr_callees lp1 root =1 cr_callees lp2 root ->
+  cr_reach lp1 root = cr_reach lp2 root.
+Proof.
+  move=> hsz hc; rewrite /cr_reach hsz.
+  elim: (size _).+1 [:: root] => [//|n ih] fs /=.
+  by rewrite (eq_map hc); case: eqP => // _; apply: ih.
+Qed.
+
+Section EXT.
+
+Context (lp1 lp2 : lprog) (root : funname).
+
+Hypothesis hsize : size lp1.(lp_funcs) = size lp2.(lp_funcs).
+
+Hypothesis hinfo : forall f,
+  match get_fundef lp1.(lp_funcs) f, get_fundef lp2.(lp_funcs) f with
+  | Some fd1, Some fd2 =>
+      [/\ lfd_export fd1 = lfd_export fd2
+        , lcmd_callees fd1.(lfd_body) = lcmd_callees fd2.(lfd_body)
+        & lcmd_written fd1.(lfd_body) = lcmd_written fd2.(lfd_body) ]
+  | None, None => True
+  | _, _ => False
+  end.
+
+Lemma cr_known_ext f : cr_known lp1 root f = cr_known lp2 root f.
+Proof using hinfo.
+  rewrite /cr_known; move: (hinfo f).
+  by case: get_fundef => [fd1|]; case: get_fundef => [fd2|] //= [-> _ _].
+Qed.
+
+Lemma cr_callees_ext : cr_callees lp1 root =1 cr_callees lp2 root.
+Proof using hinfo.
+  move=> f; rewrite /cr_callees cr_known_ext; case: (cr_known lp2 root f) => //.
+  move: (hinfo f).
+  by case: get_fundef => [fd1|]; case: get_fundef => [fd2|] //= [_ -> _].
+Qed.
+
+Lemma cr_written_ext unknown :
+  cr_written unknown lp1 root = cr_written unknown lp2 root.
+Proof using hsize hinfo.
+  rewrite /cr_written (cr_reach_ext hsize cr_callees_ext).
+  elim: (cr_reach lp2 root) => //= f fs ->.
+  congr Sv.union.
+  rewrite /cr_fn_written cr_known_ext; case: (cr_known lp2 root f) => //.
+  move: (hinfo f).
+  by case: get_fundef => [fd1|]; case: get_fundef => [fd2|] //= [_ _ ->].
+Qed.
+
+Context {pd : PointerData}.
+
+Lemma cleared_regs_ext crp lfd1 lfd2 :
+  lp1.(lp_rsp) = lp2.(lp_rsp) ->
+  lfd1.(lfd_res) = lfd2.(lfd_res) ->
+  cleared_regs crp lp1 root lfd1 = cleared_regs crp lp2 root lfd2.
+Proof using hsize hinfo.
+  move=> hrsp hres.
+  by rewrite /cleared_regs /cleared_written_regs /cr_kept hrsp hres cr_written_ext.
+Qed.
+
+End EXT.
+
+End WRITTEN.
+
 Section WITH_PARAMS.
 
 Context
@@ -80,6 +181,16 @@ Definition cr_cmd_spec (xs : seq var) (flags : seq (var * bool)) cmd vars : Prop
       , forall x, x \in xs -> cleared vm' x
       & forall f b, (f, b) \in flags -> vm'.[f] = Vbool b
     ].
+
+Lemma cr_cmd_spec_subset xs ys flags cmd vars :
+  {subset xs <= ys} ->
+  cr_cmd_spec ys flags cmd vars ->
+  cr_cmd_spec xs flags cmd vars.
+Proof.
+  move=> hsub h lp fn lc hlin ls hfn hpc.
+  have [vm' [hsem heq hcl hflags]] := h lp fn lc hlin ls hfn hpc.
+  by exists vm'; split => // x /hsub; apply: hcl.
+Qed.
 
 Definition is_not_label (i : linstr_r) : bool :=
   if i is Llabel _ _ then false else true.
@@ -172,6 +283,52 @@ Proof.
   move=> y; rewrite in_cons => /orP [/eqP -> // | ]; exact: hfl2.
 Qed.
 
+Lemma cr_cmd_specI_tl xs ys flags cs tl vars :
+  cr_zero_spec ->
+  mapM zero xs = ok cs ->
+  (forall lp fn lc ls,
+     is_linear_of lp fn (lc ++ map (MkLI dummy_instr_info) tl) ->
+     lfn ls = fn ->
+     lpc ls = size lc ->
+     (forall x, x \in xs -> cleared (lvm ls) x) ->
+     exists vm',
+       [/\ lsem_n lp (endpc lp fn) ls (setpc (lset_vm ls vm') (size lc + size tl))
+         , lvm ls =[\ Sv.union (sv_of_list id ys) fl ] vm'
+         , forall y, y \in ys -> cleared vm' y
+         & forall f b, (f, b) \in flags -> vm'.[f] = Vbool b ]) ->
+  Sv.Subset (Sv.union (sv_of_list id (xs ++ ys)) fl) vars ->
+  cr_cmd_spec (xs ++ ys) flags (map (MkLI dummy_instr_info) (cs ++ tl)) vars.
+Proof.
+  move=> hzero his htl hsub lp fn lc.
+  rewrite map_cat => hlin ls hfn hpc.
+  have [vm1 [hsem1 heq1 hxs1 hfl1]] :=
+    cr_zero_cmdP hzero his (lc' := map (MkLI dummy_instr_info) tl) hlin hfn hpc.
+  have hlin2 :
+    is_linear_of lp fn
+      ((lc ++ map (MkLI dummy_instr_info) cs) ++ map (MkLI dummy_instr_info) tl).
+  + by rewrite -catA.
+  have [|vm2 [hsem2 heq2 hys2 hflags]] :=
+    htl lp fn _ (setpc (lset_vm ls vm1) (size lc + size cs)) hlin2 hfn _ hxs1.
+  + by rewrite /= size_cat size_map.
+  have hxs : Sv.Subset (sv_of_list id xs) (sv_of_list id (xs ++ ys)).
+  + by move=> x /sv_of_listP hx; apply/sv_of_listP; rewrite map_cat mem_cat hx.
+  have hys : Sv.Subset (sv_of_list id ys) (sv_of_list id (xs ++ ys)).
+  + move=> x /sv_of_listP hx; apply/sv_of_listP.
+    by rewrite map_cat mem_cat hx orbT.
+  exists vm2; split.
+  + apply: (lsem_n_trans hsem1).
+    by move: hsem2; rewrite /= !size_cat !size_map addnA.
+  + apply: (eq_exT (vm2 := vm1)).
+    * by apply: eq_exI heq1; SvD.fsetdec.
+    by apply: eq_exI heq2; SvD.fsetdec.
+  + move=> x; rewrite mem_cat => /orP [hx | hy]; last exact: hys2.
+    case hxy: (x \in ys); first exact: hys2.
+    rewrite /cleared -(heq2 x); first exact: hxs1.
+    move=> /Sv.union_spec [/sv_of_listP | ]; first by rewrite map_id hxy.
+    exact: hfl1 x hx.
+  exact: hflags.
+Qed.
+
 Lemma cr_cmd_specI xs flags cs tl vars :
   cr_zero_spec ->
   mapM zero xs = ok cs ->
@@ -187,29 +344,16 @@ Lemma cr_cmd_specI xs flags cs tl vars :
   Sv.Subset (Sv.union (sv_of_list id xs) fl) vars ->
   cr_cmd_spec xs flags (map (MkLI dummy_instr_info) (cs ++ tl)) vars.
 Proof.
-  move=> hzero his htl hsub lp fn lc.
-  rewrite map_cat => hlin ls hfn hpc.
-  have [vm1 [hsem1 heq1 hxs1 hfl1]] :=
-    cr_zero_cmdP hzero his (lc' := map (MkLI dummy_instr_info) tl) hlin hfn hpc.
-  have hlin2 :
-    is_linear_of lp fn
-      ((lc ++ map (MkLI dummy_instr_info) cs) ++ map (MkLI dummy_instr_info) tl).
-  + by rewrite -catA.
-  have [|vm2 [hsem2 heq2 hflags]] :=
-    htl lp fn _ (setpc (lset_vm ls vm1) (size lc + size cs)) hlin2 hfn _ hxs1.
-  + by rewrite /= size_cat size_map.
-  exists vm2; split.
-  + apply: (lsem_n_trans hsem1).
-    by move: hsem2; rewrite /= !size_cat !size_map addnA.
-  + apply: (eq_exT (vm2 := vm1)).
-    * by apply: eq_exI heq1.
-    by apply: eq_exI heq2; SvD.fsetdec.
-  + move=> x hx; rewrite /cleared -(heq2 x (hfl1 x hx)).
-    exact: hxs1.
-  exact: hflags.
+  move=> hzero his htl hsub.
+  rewrite -(cats0 xs).
+  apply: (cr_cmd_specI_tl hzero his); last by rewrite cats0.
+  move=> lp fn lc ls hlin hfn hpc hxs.
+  have [vm' [hsem heq hflags]] := htl lp fn lc ls hlin hfn hpc hxs.
+  by exists vm'; split => //; apply: eq_exI heq; SvD.fsetdec.
 Qed.
 
 End CMD.
+
 
 Section CLEAR_REGISTERS.
 
@@ -236,7 +380,7 @@ Lemma clear_registers_lprog_get_fundef_aux lp lp' fn :
   clear_registers_lprog lp = ok lp' ->
   if get_fundef lp.(lp_funcs) fn is Some lfd then
     exists2 lfd',
-      clear_registers_lfd lp.(lp_rsp) fn lfd = ok lfd' &
+      clear_registers_lfd lp fn lfd = ok lfd' &
       get_fundef lp'.(lp_funcs) fn = Some lfd'
   else get_fundef lp'.(lp_funcs) fn = None.
 Proof.
@@ -248,19 +392,22 @@ Lemma clear_registers_lprog_get_fundef lp lp' fn lfd :
   clear_registers_lprog lp = ok lp' ->
   get_fundef lp.(lp_funcs) fn = Some lfd ->
   exists2 lfd',
-    clear_registers_lfd lp.(lp_rsp) fn lfd = ok lfd' &
+    clear_registers_lfd lp fn lfd = ok lfd' &
     get_fundef lp'.(lp_funcs) fn = Some lfd'.
 Proof. by move=> /(clear_registers_lprog_get_fundef_aux fn) /[swap] ->. Qed.
 
 (* The pass leaves [lfd] unchanged, or appends a command to its body. *)
-Lemma clear_registers_lfdE rspn fn lfd lfd' :
-  clear_registers_lfd rspn fn lfd = ok lfd' ->
+Lemma clear_registers_lfdE lp fn lfd lfd' :
+  clear_registers_lfd lp fn lfd = ok lfd' ->
   lfd' = lfd /\ (crs_of_fn fn = None \/ ~~ lfd_export lfd) \/
   exists crs cmd vars,
     [/\ crs_of_fn fn = Some crs
       , lfd_export lfd
-      , crp_cmd crs (cleared_regs crparams rspn lfd) = ok (cmd, vars)
-      , disjoint vars (cr_kept rspn lfd)
+      , crp_cmd crs (cleared_regs crparams lp fn lfd) = ok (cmd, vars)
+      , disjoint vars (cr_kept lp.(lp_rsp) lfd)
+      , nilp (lcmd_callees cmd)
+      , (forall x, x \in crp_regs_if_written crparams ->
+           Sv.In x (lcmd_written cmd) -> x \in cleared_regs crparams lp fn lfd)
       & lfd' = map_lfundef (cat^~ cmd) lfd ].
 Proof.
   rewrite /clear_registers.clear_registers_lfd.
@@ -268,12 +415,14 @@ Proof.
   case hexp: lfd_export; last by move=> [<-]; left; auto.
   rewrite /clear_registers_lfd_body.
   t_xrbindP=> -[cmd vars] hcmd.
-  t_xrbindP=> hdisj <-.
-  by right; exists crs, cmd, vars; split.
+  t_xrbindP=> hdisj hnil hwr <-.
+  right; exists crs, cmd, vars; split => //.
+  move=> x hx /Sv_memP hw.
+  by move/allP: hwr => /(_ x hx); rewrite hw.
 Qed.
 
-Lemma clear_registers_lfd_invariants rspn fn lfd lfd' :
-  clear_registers_lfd rspn fn lfd = ok lfd' ->
+Lemma clear_registers_lfd_invariants lp fn lfd lfd' :
+  clear_registers_lfd lp fn lfd = ok lfd' ->
   [/\ lfd_info lfd = lfd_info lfd'
     , lfd_align lfd = lfd_align lfd'
     , lfd_tyin lfd = lfd_tyin lfd'
@@ -285,19 +434,87 @@ Lemma clear_registers_lfd_invariants rspn fn lfd lfd' :
     , lfd_stk_max lfd = lfd_stk_max lfd'
     & lfd_frame_size lfd = lfd_frame_size lfd'
     /\ lfd_align_args lfd = lfd_align_args lfd'].
-Proof. by move=> /clear_registers_lfdE [[-> _] | [crs [cmd [vars [_ _ _ _ ->]]]]]. Qed.
+Proof. by move=> /clear_registers_lfdE [[-> _] | [crs [cmd [vars [_ _ _ _ _ _ ->]]]]]. Qed.
 
-Lemma clear_registers_lfd_cat rspn fn lfd lfd' :
-  clear_registers_lfd rspn fn lfd = ok lfd' ->
+Lemma clear_registers_lfd_cat lp fn lfd lfd' :
+  clear_registers_lfd lp fn lfd = ok lfd' ->
   exists cmd,
     [/\ label_in_lcmd cmd = [::]
       & lfd' = map_lfundef (cat^~ cmd) lfd ].
 Proof using hcrparams.
-  move=> /clear_registers_lfdE [[-> _] | [crs [cmd [vars [_ _ hcmd _ ->]]]]].
+  move=> /clear_registers_lfdE [[-> _] | [crs [cmd [vars [_ _ hcmd _ _ _ ->]]]]].
   + exists [::]; split => //.
     by case: lfd => > /=; rewrite /map_lfundef /= cats0.
   exists cmd; split => //.
   exact/label_in_lcmd_not_label/(hcrparams.(hcrp_cmd_no_lbl) hcmd).
+Qed.
+
+(* The pass adds nothing to the analysis result, except in the command it
+   appends to an export, which writes only registers that it clears. So every
+   register cleared in the compiled function is one that the pass clears. *)
+Lemma cleared_regs_clear_registers lp lp' fn lfd lfd' :
+  clear_registers_lprog lp = ok lp' ->
+  get_fundef lp.(lp_funcs) fn = Some lfd ->
+  get_fundef lp'.(lp_funcs) fn = Some lfd' ->
+  {subset cleared_regs crparams lp' fn lfd' <= cleared_regs crparams lp fn lfd}.
+Proof.
+  move=> hcrlp hlfd hlfd'.
+  have [lfd'' hcr] := clear_registers_lprog_get_fundef hcrlp hlfd.
+  rewrite hlfd' => -[?]; subst lfd''.
+  have [_ hrsp _] := clear_registers_lprog_invariants hcrlp.
+  have [_ _ _ _ _ hres _ _ _ _] := clear_registers_lfd_invariants hcr.
+  have hkept : cr_kept lp'.(lp_rsp) lfd' = cr_kept lp.(lp_rsp) lfd.
+  + by rewrite /cr_kept -hrsp -hres.
+  have hget g :
+    match get_fundef lp.(lp_funcs) g, get_fundef lp'.(lp_funcs) g return Prop with
+    | Some fd, Some fd' => clear_registers_lfd lp g fd = ok fd'
+    | None, None => True
+    | _, _ => False
+    end.
+  + have := clear_registers_lprog_get_fundef_aux g hcrlp.
+    case: (get_fundef lp.(lp_funcs) g) => [fd [fd' hcrg ->] | ->] //=.
+  have hknown g : cr_known lp' fn g = cr_known lp fn g.
+  + rewrite /cr_known; move: (hget g).
+    case: (get_fundef lp.(lp_funcs) g) => [fd|];
+      case: (get_fundef lp'.(lp_funcs) g) => [fd'|] //=.
+    by move=> /clear_registers_lfd_invariants [_ _ _ _ _ _ -> _ _ _].
+  have hcallees : cr_callees lp' fn =1 cr_callees lp fn.
+  + move=> g; rewrite /cr_callees hknown; case: (cr_known lp fn g) => //.
+    move: (hget g).
+    case: (get_fundef lp.(lp_funcs) g) => [fd|];
+      case: (get_fundef lp'.(lp_funcs) g) => [fd'|] //=.
+    move=> /clear_registers_lfdE
+      [[-> _] // | [crs [cmd [vars [_ _ _ _ /nilP hnil _ ->]]]]] /=.
+    by rewrite lcmd_callees_cat hnil cats0.
+  have hsize : size lp'.(lp_funcs) = size lp.(lp_funcs).
+  + move: hcrlp; rewrite /clear_registers.clear_registers_lprog.
+    by t_xrbindP=> funs hfuns <- /=; rewrite (size_mapM hfuns).
+  have hreach := cr_reach_ext hsize hcallees.
+  move=> x; rewrite {1}/cleared_regs mem_cat => /orP [hs | ].
+  + by rewrite /cleared_regs mem_cat -hkept hs.
+  rewrite /cleared_written_regs mem_filter.
+  move=> /andP [/andP [/Sv_memP hw hnk] hx].
+  have /cr_writtenP [g hg hwg] := hw.
+  rewrite hreach in hg.
+  have [hgx | //] :
+    Sv.In x (cr_fn_written (sv_of_list id (crp_regs_if_written crparams)) lp fn g)
+    \/ x \in cleared_regs crparams lp fn lfd.
+  + move: hwg; rewrite /cr_fn_written hknown.
+    case hk: (cr_known lp fn g); last by move=> ?; left.
+    move: (hget g) hk; rewrite /cr_known.
+    case hgf: (get_fundef lp.(lp_funcs) g) => [fd|];
+      case: (get_fundef lp'.(lp_funcs) g) => [fd'|] //= hcrg hk.
+    move: hcrg => /clear_registers_lfdE
+      [[-> _] | [crs [cmd [vars [_ hexpg _ _ _ hwr ->]]]]] /= hw';
+      first by left.
+    move: hw' => /(lcmd_written_cat _ _ x) /Sv.union_spec [h | h]; first by left.
+    right.
+    have /eqP ? : g == fn by move: hk; rewrite hexpg /= orbF.
+    subst g; move: hgf; rewrite hlfd => -[?]; subst fd.
+    exact: hwr x hx h.
+  rewrite /cleared_regs mem_cat; apply/orP; right.
+  rewrite /cleared_written_regs mem_filter -hkept hnk hx !andbT.
+  by apply/Sv_memP/cr_writtenP; exists g.
 Qed.
 
 Lemma find_instrP lp lp' s i :
@@ -324,8 +541,8 @@ Proof using hcrparams.
   by rewrite (find_instrP hcrlp hfind).
 Qed.
 
-Lemma label_in_lcmdP rspn fn lfd lfd' :
-  clear_registers_lfd rspn fn lfd = ok lfd' ->
+Lemma label_in_lcmdP lp fn lfd lfd' :
+  clear_registers_lfd lp fn lfd = ok lfd' ->
   label_in_lcmd lfd'.(lfd_body) = label_in_lcmd lfd.(lfd_body).
 Proof using hcrparams.
   move=> /clear_registers_lfd_cat [cmd [hnoext ->]] /=.
@@ -343,8 +560,8 @@ Proof using hcrparams.
   by t_xrbindP=> _ _ fd' /label_in_lcmdP <- <- lp_funcs' /ih <- <- /=.
 Qed.
 
-Lemma find_labelP rspn fn lfd lfd' lbl pc :
-  clear_registers_lfd rspn fn lfd = ok lfd' ->
+Lemma find_labelP lp fn lfd lfd' lbl pc :
+  clear_registers_lfd lp fn lfd = ok lfd' ->
   find_label lbl lfd.(lfd_body) = ok pc ->
   find_label lbl lfd'.(lfd_body) = ok pc.
 Proof using hcrparams.
@@ -474,7 +691,7 @@ End EXPORT.
 Definition cr_cleared lp fn lfd (vm : Vm.t) :=
   crs_of_fn fn <> None ->
   lfd_export lfd ->
-  (forall x, x \in cleared_regs crparams lp.(lp_rsp) lfd -> cleared vm x)
+  (forall x, x \in cleared_regs crparams lp fn lfd -> cleared vm x)
   /\ (forall f b, (f, b) \in crp_flags crparams -> vm.[f] = Vbool b).
 
 Definition cr_post lp fn lfd (s1 s2 s1' s2' : estate) :=
@@ -498,7 +715,7 @@ Proof using hcrparams.
   rewrite hlfd' /= 2!bind_ret_l.
   set s1 := (ls_export_initial (escs s) (emem s) (evm s) fn).
   have hpre1: s1 = s1 /\ (lfn s1 = fn -> lpc s1 <= size (lfd_body lfd)) by split.
-  have [[? hnone] | [crs [cmd [vars [hcrs hexport hcmd hdisj ?]]]]] :=
+  have [[? hnone] | [crs [cmd [vars [hcrs hexport hcmd hdisj _ _ ?]]]]] :=
     clear_registers_lfdE hcr; subst lfd'.
   + (* Nothing appended. *)
     apply xrutt_facts.xrutt_bind with (fun _ _ => lfd_export lfd).
@@ -638,7 +855,7 @@ Proof using hcrparams.
   move=> hcrlp hlfd.
   have [lfd' hcr hlfd'] := clear_registers_lprog_get_fundef hcrlp hlfd.
   rewrite /ilsem_exportcall hlfd' /= bind_ret_l.
-  have [[? hnone] | [crs [cmd [vars [hcrs hexport hcmd hdisj ?]]]]] :=
+  have [[? hnone] | [crs [cmd [vars [hcrs hexport hcmd hdisj _ _ ?]]]]] :=
     clear_registers_lfdE hcr; subst lfd'.
   + apply: core_logics.lutt_weaken (core_logics.lutt_true _) => // s' _ hc hex.
     by case: hnone => [// | /negP].

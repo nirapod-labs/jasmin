@@ -465,6 +465,7 @@ Definition armv8a_clear_registers_cmd
 Definition armv8a_crparams : clear_registers_params :=
   {|
     crp_regs := armv8a_clear_regs;
+    crp_regs_if_written := [::];
     crp_flags := armv8a_clear_flags;
     crp_cmd := armv8a_clear_registers_cmd;
   |}.
