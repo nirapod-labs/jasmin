@@ -1561,6 +1561,28 @@ rewrite /get_var get_var_vmap_of_asm_mem.
 move: hnb; case: r => //= ?; by rewrite truncate_word_u.
 Qed.
 
+(* Register state that register clearing, in clear_registers.v, fixes at
+   the return of an export function [xfd]. Every register of the clear list
+   [crp_regs] that is neither callee-saved nor a result register of [xfd]
+   holds 0 on its full width, and every flag of [crp_flags] holds its fixed
+   value.
+   - General and vector registers, XMM/YMM on x86-64, are covered.
+   - MMX registers, [regx], are not. The pass does not clear them, since
+     writing them switches the x87 unit to MMX mode.
+   - Callee-saved registers are absent. [iasmsem_exportcall] itself checks
+     that they hold their initial values at the return. *)
+Definition ideal_regs (xfd : asm_fundef) (t' : asmmem) : Prop :=
+  let crp := ap_crp aparams in
+  let kept r := (r \in callee_saved) || (r \in xfd.(asm_fd_res)) in
+  [/\ forall r : reg_t,
+        to_var r \in clear_registers.crp_regs crp -> ~~ kept (ARReg r) ->
+        t'.(asm_reg) r = 0%R
+    , forall r : xreg_t,
+        to_var r \in clear_registers.crp_regs crp -> ~~ kept (AXReg r) ->
+        t'.(asm_xreg) r = 0%R
+    & forall (f : rflag_t) b,
+        (to_var f, b) \in clear_registers.crp_flags crp -> t'.(asm_flag) f = Def b ].
+
 Section BACK_END_TO_ASM.
 
 Context
@@ -1965,6 +1987,25 @@ apply: xrutt_weaken_v1;
   exact: values_uincl_trans hfe_uincl hbe_uincl.
 by move=> T1 T2 //.
 Qed.
+
+(* T_seq for registers. When register clearing is enabled for [fn], the final
+   assembly state of every run related to a source run by [full_pre]
+   satisfies [ideal_regs] as well as [full_post]. *)
+Lemma it_compile_prog_to_asm_ideal_regsP {fn} :
+  compile_prog_to_asm aparams cparams entries up = ok xp ->
+  fn \in entries ->
+  cparams.(clear_registers_info) fn <> None ->
+  exists xfd,
+    [/\ get_fundef xp.(asm_funcs) fn = Some xfd
+      , xfd.(asm_fd_export)
+      & wkequiv_io
+          (full_pre fn xfd)
+          (isem_unit up fn)
+          (isem_asm xp fn)
+          (fun s t s' t' => full_post fn xfd s t s' t' /\ ideal_regs xfd t')
+   ].
+Proof.
+Admitted.
 
 End FULL.
 
