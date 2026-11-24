@@ -223,7 +223,9 @@ Proof.
   apply: (lra_step hc hstep _ (ih hend hok)).
   move: hn ok1; rewrite /gnext /lra_next.
   case: find_instr => [i | ]; last by move=> [<- _].
-  case: (li_i i) => [? ? ? | ? | o d | | | ? ? | ? | e | ? ? | ? ?]; try by move=> [<- _].
+  case: (li_i i) => [? ? ? | ? | o d | | | ? ? | ? | e | ? ? | ? ?];
+    [ by move=> [<- _] | by move=> [<- _] | | | by move=> [<- _] | by move=> [<- _]
+    | by move=> [<- _] | | by move=> [<- _] | by move=> [<- _] ].
   + by case: call_word => [w | ] [<- <-] //; exists w.
   + case: ret_word => [w | ]; last by move=> [_ <-].
     by case: (gsg g0) => [ | w0 sg] [<- <-] // /andP [_ /eqP ->]; exists w.
