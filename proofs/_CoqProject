@@ -46,6 +46,7 @@ arch/arm_expand_imm.v
 arch/asm_invariant.v
 arch/asm_gen.v
 arch/asm_gen_proof.v
+arch/asm_ra.v
 arch/label.v
 arch/sem_params_of_arch_extra.v
 compiler/allocation.v
@@ -128,6 +129,7 @@ compiler/makeReferenceArguments_proof.v
 compiler/merge_varmaps.v
 compiler/post_unrolling_check.v
 compiler/propagate_inline.v
+compiler/ra_passes.v
 compiler/propagate_inline_proof.v
 compiler/riscv.v
 compiler/riscv_decl.v

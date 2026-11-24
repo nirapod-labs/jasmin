@@ -235,6 +235,103 @@ Qed.
 
 End GPATH.
 
+(* ---------------------------------------------------------------------- *)
+(* Runs: extensionality, termination by fuel, plain stretches             *)
+
+Lemma lra_run_ext (cond1 cond2 : lstate -> bool) s sg :
+  cond1 =1 cond2 -> lra_run cond1 s sg -> lra_run cond2 s sg.
+Proof.
+  move=> he; elim => {s sg} [s sg hc | s sg s1 sg1 hc hs hn _ ih].
+  + by apply: lra_end; rewrite -he.
+  by apply: (lra_step _ hs hn ih); rewrite -he.
+Qed.
+
+Definition is_cr (i : linstr_r) : bool :=
+  if i is Lcall _ _ then true else is_ret i.
+
+Lemma lra_next_plain s sg sg1 :
+  (forall i, find_instr P s = Some i -> ~~ is_cr (li_i i)) ->
+  lra_next s sg sg1 -> sg1 = sg.
+Proof.
+  rewrite /lra_next; case: find_instr => [i | //] /(_ i erefl).
+  by case: (li_i i).
+Qed.
+
+Lemma lra_next_plain' s sg :
+  (forall i, find_instr P s = Some i -> ~~ is_cr (li_i i)) -> lra_next s sg sg.
+Proof.
+  rewrite /lra_next; case: find_instr => [i | //] /(_ i erefl).
+  by case: (li_i i).
+Qed.
+
+Lemma step_find s s1 : step P s = ok s1 -> exists i, find_instr P s = Some i.
+Proof. by rewrite /step; case: find_instr => [i | //] _; exists i. Qed.
+
+Definition lterm_inv (cond : lstate -> bool) (s i : lstate) : Prop :=
+  forall n r, lsem_body_n P cond n i = ok (inr r) -> exists m, lsem_body_n P cond m s = ok (inr r).
+
+Definition lterm (cond : lstate -> bool) (s : lstate) : Prop :=
+  exists n s', lsem_body_n P cond n s = ok (inr s').
+
+Lemma lterm_step cond s s1 : lterm cond s -> cond s -> step P s = ok s1 -> lterm cond s1.
+Proof.
+  move=> [[ | n] [s' /=]] // + hc hs; rewrite /lsem_body hc hs /= => h.
+  by exists n, s'.
+Qed.
+
+Lemma lterm_ok cond s : lterm cond s -> cond s -> exists s1, step P s = ok s1.
+Proof.
+  move=> [[ | n] [s' /=]] // + hc; rewrite /lsem_body hc.
+  by case: step => // s1 _; exists s1.
+Qed.
+
+Inductive nrun (cond : lstate -> bool) : lstate -> lstate -> Prop :=
+| nrun0 s : nrun s s
+| nrunS s s1 s2 :
+    cond s -> step P s = ok s1 ->
+    (forall i, find_instr P s = Some i -> ~~ is_cr (li_i i)) ->
+    nrun s1 s2 -> nrun s s2.
+
+Lemma lra_run_inv cond s sg :
+  lra_run cond s sg -> cond s ->
+  exists s1 sg1, [/\ step P s = ok s1, lra_next s sg sg1 & lra_run cond s1 sg1].
+Proof.
+  case => [s0 sg0 hc hc' | s0 sg0 s1 sg1 _ hs hn hr _]; first by rewrite hc' in hc.
+  by exists s1, sg1.
+Qed.
+
+Lemma lra_run_nrun cond s s' sg : nrun cond s s' -> lra_run cond s sg -> lra_run cond s' sg.
+Proof.
+  elim => {s s'} // s s1 s2 hc hs hpl _ ih /lra_run_inv /(_ hc) [s1' [sg1 [hs' hn hr]]].
+  move: hs'; rewrite hs => -[?]; subst s1'.
+  by have ? := lra_next_plain hpl hn; subst sg1; apply: ih.
+Qed.
+
+(* A stretch of code, from [lo] to the end of the body of [fn], whose steps
+   are plain and stay in it. *)
+Lemma lra_run_tail cond fn lfd lo :
+  get_fundef (lp_funcs P) fn = Some lfd ->
+  (forall s, lfn s = fn -> cond s = (lpc s != size (lfd_body lfd))) ->
+  (forall s s1, lfn s = fn -> lo <= lpc s < size (lfd_body lfd) -> step P s = ok s1 ->
+     lfn s1 = fn /\ lo <= lpc s1 <= size (lfd_body lfd)) ->
+  (forall k i, lo <= k -> oseq.onth (lfd_body lfd) k = Some i -> ~~ is_cr (li_i i)) ->
+  forall s sg, lfn s = fn -> lo <= lpc s <= size (lfd_body lfd) -> lterm cond s ->
+    lra_run cond s sg.
+Proof.
+  move=> hget hcond hreg hpl s sg hfn hb [n [s' hn]].
+  elim: n s hfn hb hn => [ | n ih] s hfn /andP [hlo hhi] //=.
+  rewrite /lsem_body hcond //.
+  case: eqP => [heq _ | hne].
+  + by apply: lra_end; rewrite hcond // heq eqxx.
+  have hlt : lpc s < size (lfd_body lfd) by rewrite ltn_neqAle hhi andbT; apply/eqP.
+  case hs: step => [s1 | //] /= hn.
+  have [hfn1 hb1] := hreg _ _ hfn (introT andP (conj hlo hlt)) hs.
+  have hpl' : forall i, find_instr P s = Some i -> ~~ is_cr (li_i i).
+  + by move=> i; rewrite /find_instr hfn hget /=; apply: hpl.
+  apply: (lra_step (sg1 := sg) _ hs (lra_next_plain' sg hpl') (ih _ hfn1 hb1 hn)).
+  by rewrite hcond //; apply/eqP.
+Qed.
+
 Section MIX.
 
 Context {E E0 : Type -> Type} {wE : with_Error E E0}.
@@ -299,6 +396,40 @@ Proof.
   move=> h; have : Leaf a (ioget (E := E) err o) by rewrite h; exact: Leaf_Ret.
   clear h; case: o => [v | ] /=; first by move=> /LeafRet ->.
   by move=> /LeafVis [[]].
+Qed.
+
+Lemma Leaf_iresult {T} (r : exec T) a : Leaf a (iresult (E := E) r) -> r = ok a.
+Proof.
+  case: r => [v | e] /=; first by move=> /LeafRet ->.
+  by move=> /LeafVis [[]].
+Qed.
+
+Lemma lterm_of_ilsem (cond : lstate -> bool) s r :
+  Leaf r (ilsem (E := E) P cond s) -> lterm cond s.
+Proof.
+  rewrite /ilsem /while => hL.
+  have key : forall (i : lstate) (ir : lstate + lstate), lterm_inv cond s i ->
+      Leaf ir (while_body cond (istep (E := E) P) i) ->
+      sum_pred (lterm_inv cond s) (fun r0 => exists n, lsem_body_n P cond n s = ok (inr r0)) ir.
+  + move=> i ir hi; rewrite (i_lsem_body P cond i) => hL'.
+    have hb := Leaf_iresult hL'; clear hL'.
+    case: ir hb => [i' | r'] hb /=.
+    + move=> n r' h; apply: (hi n.+1); by rewrite /= hb.
+    by apply: (hi 1); rewrite /= hb.
+  have hinv : lterm_inv cond s s by move=> n r' h; exists n.
+  have [n hn] := @Leaf_iter_inv _ _ _ _ _ _ _ key hinv r hL.
+  by exists n, r.
+Qed.
+
+Lemma lterm_of_exportcall fn es r :
+  ilsem_exportcall (E := E) P fn es ≈ Ret r ->
+  lterm (endpc P fn) (ls_export_initial (escs es) (emem es) (evm es) fn).
+Proof.
+  rewrite /ilsem_exportcall => h.
+  have [fd [_ {}h]] := eutt_inv_bind_ret _ _ _ h.
+  have [u [_ {}h]] := eutt_inv_bind_ret _ _ _ h.
+  have [s' [hs _]] := eutt_inv_bind_ret _ _ _ h.
+  apply: (lterm_of_ilsem (r := s')); rewrite hs; exact: Leaf_Ret.
 Qed.
 
 (* Ghost mix-step semantics, with calls as events. *)
@@ -479,3 +610,62 @@ End BRIDGE.
 End MIX.
 
 End RA.
+
+(* ---------------------------------------------------------------------- *)
+(* A pass that appends code to the body of an export                       *)
+
+Section EXTEND.
+
+Context
+  {asm_op syscall_state : Type}
+  {ep : EstateParams syscall_state}
+  {spp : SemPexprParams}
+  {sip : SemInstrParams asm_op syscall_state}
+  {ovm_i : one_varmap_info}
+  {vinfo : veneer_info}
+  {lbll: label_layout}
+  (lp lp' : lprog).
+
+Hypothesis hstep : forall s s1, step lp s = ok s1 -> step lp' s = ok s1.
+Hypothesis hfind : forall s i, find_instr lp s = Some i -> find_instr lp' s = Some i.
+Hypothesis hlab : label_in_lprog lp' = label_in_lprog lp.
+Hypothesis hrsp : lp_rsp lp' = lp_rsp lp.
+Hypothesis hlbl : forall s l, get_label_after_pc lp s = ok l -> get_label_after_pc lp' s = ok l.
+
+Lemma lra_next_extend s sg sg1 i :
+  find_instr lp s = Some i -> lra_next lp s sg sg1 -> lra_next lp' s sg sg1.
+Proof using hfind hlab hlbl hrsp.
+  move=> hi; rewrite /lra_next (hfind hi) hi.
+  case: (li_i i) => //.
+  + move=> o d [w]; rewrite /call_word.
+    case hl: get_label_after_pc => [l | //] hw ->.
+    by exists w => //; rewrite (hlbl hl) hlab.
+  by move=> [w]; rewrite /ret_word hrsp => hw ->; exists w.
+Qed.
+
+Variables (fn : funname) (lfd lfd' : lfundef) (cmd : lcmd).
+Hypothesis hget : get_fundef (lp_funcs lp) fn = Some lfd.
+Hypothesis hget' : get_fundef (lp_funcs lp') fn = Some lfd'.
+Hypothesis hbody : lfd_body lfd' = lfd_body lfd ++ cmd.
+
+Lemma lra_run_extend :
+  (forall s sg, lfn s = fn -> lpc s = size (lfd_body lfd) ->
+     lterm lp' (endpc lp' fn) s -> lra_run lp' (endpc lp' fn) s sg) ->
+  forall s sg, lra_run lp (endpc lp fn) s sg -> lterm lp' (endpc lp' fn) s ->
+    lra_run lp' (endpc lp' fn) s sg.
+Proof using hstep hfind hlab hlbl hrsp hget hget' hbody.
+  move=> htail s sg; elim => {s sg} [s sg hc | s sg s1 sg1 hc hs hn _ ih] hterm.
+  + move: hc; rewrite /endpc hget; case: eqP => [hfn | //] /negPn /eqP hpc.
+    by apply: htail.
+  have [i hi] := step_find hs.
+  have hc' : endpc lp' fn s.
+  + move: hc hi; rewrite /endpc /find_instr hget hget'; case: eqP => // <-.
+    rewrite hget /= hbody size_cat => _ hi.
+    have h := onth_size hi.
+    by apply/eqP => heq; move: h; rewrite heq ltnNge leq_addr.
+  apply: (lra_step hc' (hstep hs) (lra_next_extend hi hn)).
+  exact: (ih (lterm_step hterm hc' (hstep hs))).
+Qed.
+
+End EXTEND.
+
