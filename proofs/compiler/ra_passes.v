@@ -12,8 +12,8 @@
    - [sz_lra_run] and [cr_lra_run]. Steps of the old body are steps of the
      new one. The appended command is plain, without call or return, and
      its steps stay in it.  This needs the shape of the command that the
-     architecture emits, [sz_cmd_ok] and [cr_cmd_ok], a hypothesis on each
-     architecture.
+     architecture emits ([sz_cmd_ok], [cr_cmd_ok]), proved for each
+     architecture in ra_x86.v and ra_armv8a.v.
    - [tunnel_lra_run]. A redirected jump skips steps of the old program that
      only execute labels and local gotos. [tunnel_plan_wf_ra] is the proof of
      [it_tunneling_proof.tunnel_plan_wf] with plain stretches in place of
@@ -31,6 +31,36 @@ Set SsrOldRewriteGoalsOrder.
 
 #[local] Existing Instance withsubword.
 #[local] Existing Instance do_enforce_defined_variables.
+
+(* ---------------------------------------------------------------------- *)
+(* Shape of the appended commands                                          *)
+
+Section SHAPE.
+
+Context {asm_op : Type} {asmop : asmOp asm_op}.
+
+(* The command may contain operations, labels, and branches to the fresh
+   label that it receives. *)
+Definition sz_instr_ok (lbl : label) (i : linstr) : bool :=
+  match li_i i with
+  | Lopn _ _ _ | Lalign | Llabel _ _ => true
+  | Lcond _ l => l == lbl
+  | _ => false
+  end.
+
+Definition sz_cmd_ok (szparams : stack_zeroization_params) : Prop :=
+  forall szs rspn lbl ws_align ws stk_max cmd vars,
+    szp_cmd szparams szs rspn lbl ws_align ws stk_max = ok (cmd, vars) ->
+    all (sz_instr_ok lbl) cmd.
+
+(* The command contains only operations. *)
+Definition cr_instr_ok (i : linstr) : bool :=
+  if li_i i is Lopn _ _ _ then true else false.
+
+Definition cr_cmd_ok (crparams : clear_registers_params) : Prop :=
+  forall crs xs cmd vars, crp_cmd crparams crs xs = ok (cmd, vars) -> all cr_instr_ok cmd.
+
+End SHAPE.
 
 Section WITH_PARAMS.
 
@@ -95,21 +125,8 @@ Context
   (hszparams : h_stack_zeroization_params szparams)
   (szs_of_fn : funname -> option (stack_zero_strategy * wsize)).
 
-(* The command may contain operations, labels, and branches to the fresh
-   label that it receives. *)
-Definition sz_instr_ok (lbl : label) (i : linstr) : bool :=
-  match li_i i with
-  | Lopn _ _ _ | Lalign | Llabel _ _ => true
-  | Lcond _ l => l == lbl
-  | _ => false
-  end.
 
-Definition sz_cmd_ok : Prop :=
-  forall szs rspn lbl ws_align ws stk_max cmd vars,
-    szp_cmd szparams szs rspn lbl ws_align ws stk_max = ok (cmd, vars) ->
-    all (sz_instr_ok lbl) cmd.
-
-Hypothesis hszcmd : sz_cmd_ok.
+Hypothesis hszcmd : sz_cmd_ok szparams.
 
 Lemma stack_zeroization_lfd_cat rspn fn lfd lfd' :
   stack_zeroization_lfd szparams szs_of_fn rspn fn lfd = ok lfd' ->
@@ -186,14 +203,8 @@ Context
   (hcrparams : h_clear_registers_params crparams)
   (crs_of_fn : funname -> option clear_registers_strategy).
 
-(* The command contains only operations. *)
-Definition cr_instr_ok (i : linstr) : bool :=
-  if li_i i is Lopn _ _ _ then true else false.
 
-Definition cr_cmd_ok : Prop :=
-  forall crs xs cmd vars, crp_cmd crparams crs xs = ok (cmd, vars) -> all cr_instr_ok cmd.
-
-Hypothesis hcrcmd : cr_cmd_ok.
+Hypothesis hcrcmd : cr_cmd_ok crparams.
 
 Lemma clear_registers_lfd_ok lp fn lfd lfd' :
   clear_registers_lfd crparams crs_of_fn lp fn lfd = ok lfd' ->
