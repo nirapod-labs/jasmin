@@ -9,3 +9,6 @@ Require sem_params_of_arch_extra.
 Require wint_int.
 Require toec_prog.
 Require type_checking.
+Require boundary_check.
+Require x86_boundary_check.
+Require armv8a_boundary_check.

@@ -63,6 +63,8 @@ module Arm (Lowering_params : Arm_input) : Arch_full.Core_arch
 
   let callstyle = Arch_full.ByReg { call = Some LR; return = false }
 
+  let boundary_check_params = None
+
   (* R12 is the AAPCS intra-procedure-call scratch register (ip), which is
      exactly what the long-branch veneers the linker synthesises use to hold
      the destination address. *)

@@ -174,7 +174,11 @@ let main () =
           Format.fprintf fmt "%a%!" Arch.pp_asm asm);
           if !debug then Format.eprintf "assembly listing written@."
       end else if List.mem Compiler.Assembly !print_list then
-          Format.printf "%a%!" Arch.pp_asm asm
+          Format.printf "%a%!" Arch.pp_asm asm;
+      begin match !Glob_options.check_boundary with
+      | None -> ()
+      | Some cap -> if not (CheckBoundary.run (module Arch) cap asm) then exit 1
+      end
     | exception Annot.AnnotationError (loc, code) -> hierror ~loc:(Lone loc) ~kind:"annotation error" "%t" code
     end
   with

@@ -35,6 +35,12 @@ module type Core_arch = sig
 
   val callstyle : reg callstyle
 
+  (* Architecture parameters of the boundary checker
+     in proofs/compiler/boundary_check.v, used by -check-boundary. None if
+     the checker has none for this architecture. *)
+  val boundary_check_params :
+    (reg, regx, xreg, rflag, cond, asm_op) Boundary_check.boundary_check_params option
+
   (* Registers that a linker-inserted veneer (a long-branch thunk) may
      destroy on its way to the callee. A veneer is only needed when a call
      and its target may end up far apart, which under -function-sections is

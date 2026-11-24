@@ -89,4 +89,7 @@ Separate Extraction
   compiler
   wint_int
   toec_prog
-  type_checking.
+  type_checking
+  boundary_check
+  x86_boundary_check
+  armv8a_boundary_check.
