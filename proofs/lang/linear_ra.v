@@ -273,6 +273,16 @@ Definition lterm_inv (cond : lstate -> bool) (s i : lstate) : Prop :=
 Definition lterm (cond : lstate -> bool) (s : lstate) : Prop :=
   exists n s', lsem_body_n P cond n s = ok (inr s').
 
+Lemma lsem_body_n_ext (cond1 cond2 : lstate -> bool) n s :
+  cond1 =1 cond2 -> lsem_body_n P cond1 n s = lsem_body_n P cond2 n s.
+Proof.
+  move=> he; elim: n s => //= n ih s; rewrite /lsem_body he.
+  by case: ifP => // _; case: step => //= s1.
+Qed.
+
+Lemma lterm_ext (cond1 cond2 : lstate -> bool) s : cond1 =1 cond2 -> lterm cond1 s -> lterm cond2 s.
+Proof. by move=> he [n [s' h]]; exists n, s'; rewrite -(lsem_body_n_ext n s he). Qed.
+
 Lemma lterm_step cond s s1 : lterm cond s -> cond s -> step P s = ok s1 -> lterm cond s1.
 Proof.
   move=> [[ | n] [s' /=]] // + hc hs; rewrite /lsem_body hc hs /= => h.
