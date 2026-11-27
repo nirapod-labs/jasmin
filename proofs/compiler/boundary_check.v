@@ -1,8 +1,8 @@
 (* A structure checker for export functions of an assembly program.
 
-   [check_export p jmpi_ret is_fence allow_poppc fn cap] checks the code of
-   export [fn] of [p] and of every function that [fn] reaches by CALL or JAL.
-   If it returns true, then:
+   [check_export p jmpi_ret is_fence before_fence allow_poppc fn cap] checks
+   the code of export [fn] of [p] and of every function that [fn] reaches by
+   CALL or JAL. If it returns true, then:
    - Every jump stays in its function, and every jump or branch targets a
      label of its function that an instruction of the body follows.
    - Every call goes to the entry label of a non-export function of lower
@@ -11,7 +11,8 @@
    - [fn] has height at most [cap] in the call graph.
    - Only subroutines return, by POPPC or by JMPI on an argument that
      [jmpi_ret] accepts. No other indirect jump and no SysCall occur.
-   - The body of [fn] ends with a speculation barrier, by [is_fence_at].
+   - The body of [fn] ends with a speculation barrier, by [is_fence_at], and
+     [before_fence] accepts the instructions before it, by [last_fence].
    - Every Jcc of [p] has its label, and [p] has a small label domain,
      [small_dom].
    Its soundness theorem, proved outside this tree about these definitions,
@@ -21,7 +22,11 @@
    Architecture parameters:
    - [jmpi_ret] is the argument of the JMPI that the printer emits as a
      return. It is [Reg R30] on ARMv8-A, and x86-64 has none.
-   - [is_fence] is the speculation barrier, LFENCE on x86-64 and ISB on ARMv8-A.
+   - [is_fence] is the speculation barrier, or its last instruction, LFENCE
+     on x86-64 and ISB on ARMv8-A.
+   - [before_fence] gives the instructions that must precede the final fence
+     of an export. x86-64 needs none. ARMv8-A needs DSB SY, so that an export
+     ends with DSB SY then ISB.
    - [allow_poppc] allows POPPC, true on x86-64 and false on ARMv8-A.
    x86_boundary_check.v and armv8a_boundary_check.v give their values.
 
@@ -44,6 +49,7 @@ Context `{asm_d : asm}.
 Record boundary_check_params := {
   bcp_jmpi_ret : asm_arg -> bool;
   bcp_is_fence : asm_i_r -> bool;
+  bcp_before_fence : asm_code -> bool;
   bcp_allow_poppc : bool;
 }.
 
@@ -56,6 +62,7 @@ Context `{asm_d : asm}.
 Variable p : asm_prog.
 Variable jmpi_ret : asm_arg -> bool.
 Variable is_fence : asm_i_r -> bool.
+Variable before_fence : asm_code -> bool.
 Variable allow_poppc : bool.
 
 Local Notation funs := (asm_funcs p).
@@ -162,8 +169,12 @@ Definition labels_okb : bool :=
   all (fun fe => all (fun ai => if asmi_i ai is Jcc lbl _ then is_ok (find_label lbl (asm_fd_body fe.2))
                                 else true) (asm_fd_body fe.2)) funs.
 
+(* An export's body ends with a fence, and [before_fence] accepts the
+   instructions before it. *)
 Definition last_fence (c : asm_code) : bool :=
-  if onth c (size c).-1 is Some ai then is_fence_at (asmi_i ai) else false.
+  if onth c (size c).-1 is Some ai then
+    is_fence_at (asmi_i ai) && before_fence (take (size c).-1 c)
+  else false.
 
 (* ---- Checker ------------------------------------------------------------- *)
 Definition check_export (fn : funname) (cap : nat) : bool :=

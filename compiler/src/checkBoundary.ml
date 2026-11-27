@@ -108,6 +108,7 @@ let missing_jcc asm_d p =
 
 let first_failure asm_d p bcp fn cap =
   let jr = bcp.bcp_jmpi_ret and isf = bcp.bcp_is_fence and ap = bcp.bcp_allow_poppc in
+  let bf = bcp.bcp_before_fence in
   let r = reach asm_d p fn in
   let h = heights asm_d p r in
   match Var0.get_fundef p.asm_funcs fn with
@@ -115,12 +116,18 @@ let first_failure asm_d p bcp fn cap =
   | Some fd ->
     let body = fd.asm_fd_body in
     if not fd.asm_fd_export then "not an export"
-    else if not (last_fence asm_d isf body) then
+    else if not (last_fence asm_d isf bf body) then
       match List.rev body with
       | [] -> "the body is empty"
-      | ai :: _ ->
+      | ai :: _ when not (is_fence_at asm_d isf ai.asmi_i) ->
           Printf.sprintf "the last instruction of the body is not a fence: %s"
             (pp_instr asm_d ai.asmi_i)
+      | ai :: [] ->
+          Printf.sprintf "the final fence %s needs instructions before it"
+            (pp_instr asm_d ai.asmi_i)
+      | ai :: prev :: _ ->
+          Printf.sprintf "the final fence %s may not follow %s"
+            (pp_instr asm_d ai.asmi_i) (pp_instr asm_d prev.asmi_i)
     else if not (Ssrnat.leq (Seq.nth Datatypes.O h Datatypes.O) (nat cap)) then
       Printf.sprintf "call depth %d is above the cap %d"
         (int (Seq.nth Datatypes.O h Datatypes.O)) cap
@@ -172,7 +179,7 @@ let run
         else begin
           let pass =
             check_export asm_d p bcp.bcp_jmpi_ret bcp.bcp_is_fence
-              bcp.bcp_allow_poppc fn (nat cap)
+              bcp.bcp_before_fence bcp.bcp_allow_poppc fn (nat cap)
           in
           let depth = int (Seq.nth Datatypes.O (heights asm_d p (reach asm_d p fn)) Datatypes.O) in
           if pass then
