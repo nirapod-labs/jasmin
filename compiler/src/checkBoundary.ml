@@ -85,7 +85,12 @@ let instr_reason asm_d p bcp r h fn f c i ai =
   | SysCall _ -> "SysCall (rejected: the printers emit a call to external code)"
   | _ ->
       if is_fence_at asm_d bcp.bcp_is_fence ai then
-        "fence that is the last instruction of a function other than the export"
+        if not (bcp.bcp_before_fence (Seq.take (nat i) c)) then
+          if i = 0 then "this fence needs instructions before it"
+          else
+            Printf.sprintf "this fence may not follow %s"
+              (pp_instr asm_d (List.nth c (i - 1)).asmi_i)
+        else "fence that is the last instruction of a function other than the export"
       else "the body ends with an instruction that falls through"
 
 (* First Jcc of the program whose label is missing. *)
@@ -132,7 +137,7 @@ let first_failure asm_d p bcp fn cap =
       Printf.sprintf "call depth %d is above the cap %d"
         (int (Seq.nth Datatypes.O h Datatypes.O)) cap
     else
-      match List.find_opt (fun g -> not (check_fun asm_d p jr isf ap r h (Obj.magic fn) g)) r with
+      match List.find_opt (fun g -> not (check_fun asm_d p jr isf bf ap r h (Obj.magic fn) g)) r with
       | Some g ->
           begin match Var0.get_fundef p.asm_funcs g with
           | None -> Printf.sprintf "%s: reached, but not a function of the program" (pp_fn g)
@@ -143,7 +148,7 @@ let first_failure asm_d p bcp fn cap =
               let rec find i = function
                 | [] -> Printf.sprintf "%s: no failing instruction found" (pp_fn g)
                 | ai :: rest ->
-                    if check_instr asm_d p jr isf ap r h fn g c (nat i) ai.asmi_i
+                    if check_instr asm_d p jr isf bf ap r h fn g c (nat i) ai.asmi_i
                     then find (i + 1) rest
                     else
                       Printf.sprintf "%s, instruction %d: %s: %s" (pp_fn g) i

@@ -13,6 +13,9 @@
      [jmpi_ret] accepts. No other indirect jump and no SysCall occur.
    - The body of [fn] ends with a speculation barrier, by [is_fence_at], and
      [before_fence] accepts the instructions before it, by [last_fence].
+   - In [fn] and in every function that it reaches, [before_fence] accepts
+     the instructions before each speculation barrier, by
+     [check_export_before_fence].
    - Every Jcc of [p] has its label, and [p] has a small label domain,
      [small_dom].
    Its soundness theorem, proved outside this tree about these definitions,
@@ -24,9 +27,9 @@
      return. It is [Reg R30] on ARMv8-A, and x86-64 has none.
    - [is_fence] is the speculation barrier, or its last instruction, LFENCE
      on x86-64 and ISB on ARMv8-A.
-   - [before_fence] gives the instructions that must precede the final fence
-     of an export. x86-64 needs none. ARMv8-A needs DSB SY, so that an export
-     ends with DSB SY then ISB.
+   - [before_fence] gives the instructions that must precede a fence. x86-64
+     needs none. ARMv8-A needs DSB SY, so that every ISB of a checked function
+     comes right after DSB SY, and an export ends with DSB SY then ISB.
    - [allow_poppc] allows POPPC, true on x86-64 and false on ARMv8-A.
    x86_boundary_check.v and armv8a_boundary_check.v give their values.
 
@@ -151,7 +154,10 @@ Definition check_instr (i : nat) (ai : asm_i_r) : bool :=
   | CALL (g, lbl) | JAL _ (g, lbl) =>
       [&& next, ret_site_ok i, g \in R, g != fn, callee_ok g lbl & hof g < hof f]
   | SysCall _ => false
-  | _ => if is_fence_at ai then next || ((f == fn) && (i.+1 == size c)) else next
+  | _ =>
+      if is_fence_at ai then
+        before_fence (take i c) && (next || ((f == fn) && (i.+1 == size c)))
+      else next
   end.
 
 End INSTR.
@@ -184,5 +190,25 @@ Definition check_export (fn : funname) (cap : nat) : bool :=
     [&& asm_fd_export fd, last_fence (asm_fd_body fd), nth 0 H 0 <= cap,
         all (check_fun R H fn) R, labels_okb & small_dom labels]
   else false.
+
+(* If [check_export] accepts [fn], then [before_fence] accepts the
+   instructions before every fence of [fn] and of every function that [fn]
+   reaches. *)
+Lemma check_export_before_fence fn cap f fd i ai :
+  check_export fn cap ->
+  f \in reach fn -> get_fundef funs f = Some fd ->
+  onth (asm_fd_body fd) i = Some ai -> is_fence_at (asmi_i ai) ->
+  before_fence (take i (asm_fd_body fd)).
+Proof.
+  rewrite /check_export. case: (get_fundef funs fn) => // fd0.
+  case/and5P => _ _ _ /allP Hall _ Hf Hfd Hi Hfe.
+  have := Hall f Hf. rewrite /check_fun Hfd => /andP [_ /allP Hb].
+  have Hs : i < size (asm_fd_body fd).
+  { case: ltnP => // Hs. by rewrite onth_default in Hi. }
+  have := Hb i. rewrite mem_iota add0n Hs Hi /check_instr => /(_ isT).
+  move: Hfe. rewrite /is_fence_at.
+  case: (asmi_i ai) => >; rewrite ?andbF //.
+  by move=> -> /andP [].
+Qed.
 
 End CHECK.
