@@ -433,31 +433,55 @@ Definition armv8a_szparams : stack_zeroization_params :=
 (* ------------------------------------------------------------------------ *)
 (* Register clearing parameters. *)
 
-(* Caller-saved general-purpose registers R0-R17 under AAPCS64. R18 is not
-   in the model, R19-R29 and SP are callee-saved, and R30 holds the return
-   address. This model has no vector register, so Jasmin code writes none. *)
+(* Caller-saved registers under AAPCS64:
+   - general-purpose registers R0-R17. R18 is not in the model, R19-R29 and
+     SP are callee-saved, and R30 holds the return address.
+   - SIMD&FP registers V0-V7 and V16-V31. V8-V15 are not listed. AAPCS64
+     makes their low 64 bits callee-saved, and this model declares them
+     callee-saved in full, in [armv8a_call_conv], so an export restores all
+     128 bits of each and [iasmsem_exportcall] checks it.
+   General-purpose registers come first, so that the first register to clear
+   is one of them, as in [armv8a_clear_registers_cmd]. *)
 Definition armv8a_clear_regs : seq var :=
   map to_var [:: R0; R1; R2; R3; R4; R5; R6; R7; R8; R9;
-                 R10; R11; R12; R13; R14; R15; R16; R17 ].
+                 R10; R11; R12; R13; R14; R15; R16; R17 ]
+  ++ map to_var [:: V0; V1; V2; V3; V4; V5; V6; V7;
+                    V16; V17; V18; V19; V20; V21; V22; V23;
+                    V24; V25; V26; V27; V28; V29; V30; V31 ].
 
 Definition armv8a_clear_flags : seq (var * bool) :=
   [:: (to_var NF, false); (to_var ZF, true); (to_var CF, true);
       (to_var VF, false) ].
 
-(* [MOV x, #0] reads nothing. *)
+(* Both instructions read nothing but an immediate, so they run whatever a
+   register holds, even a value that the program never wrote:
+   - [MOV x, #0] for a general-purpose register.
+   - [MOVI v.2D, #0] for a SIMD&FP register, 0 in both 64-bit elements, so
+     in all 128 bits. It is AArch64's zeroing idiom, whereas EOR v, v, v
+     would read v. *)
 Definition armv8a_clear_reg (x : var) : cexec linstr_r :=
   if vtype x == aword reg_size then
     ok (Lopn [:: LLvar (mk_var_i x) ] (Oarmv8a (ARMv8A_op MOV default_opts))
          [:: Rexpr (fconst reg_size 0) ])
+  else if vtype x == aword armv8a_xreg_size then
+    ok (Lopn [:: LLvar (mk_var_i x) ] (Oarmv8a (ARMv8A_op VMOVI default_opts))
+         [:: Rexpr (fconst U64 0) ])
   else Error (clear_registers.E.error (compiler_util.pp_s "unexpected register type")).
 
 (* Implementation:
-     MOV x, #0 for every register x to clear
-     CMP r, r where r is a cleared register (N=0, Z=1, C=1, V=0)
+     MOV x, #0 for every general-purpose register x to clear
+     MOVI v.2D, #0 for every SIMD&FP register v to clear
+     CMP r, r where r is the first register to clear, a general-purpose
+       register (N=0, Z=1, C=1, V=0)
      DSB SY; ISB (strategy CRSregs_fence) *)
 Definition armv8a_clear_registers_cmd
   (crs : clear_registers_strategy) (xs : seq var) : cexec (lcmd * Sv.t) :=
   if xs is r :: _ then
+    Let _ :=
+      assert (vtype r == aword reg_size)
+        (clear_registers.E.error
+           (compiler_util.pp_s "the first register to clear is not a general-purpose register"))
+    in
     Let cmd := mapM armv8a_clear_reg xs in
     let ri := Rexpr (Fvar (mk_var_i r)) in
     let lflags := [seq LLvar (mk_var_i (to_var f)) | f <- rflags ] in

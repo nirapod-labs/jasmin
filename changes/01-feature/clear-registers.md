@@ -9,8 +9,11 @@
   MMX registers that the code of the export, or of a function it calls, may
   write, for instance with `#spill_to_mmx`, then runs `EMMS`, since the
   System V ABI requires x87 mode at the return of a function. An export that
-  writes no MMX register gets neither. On ARMv8-A, it clears `X0`-`X17`. The
-  pass is proved correct, and the lemma `it_compile_prog_to_asm_ideal_regsP`
-  states that at the return of the compiled assembly export, cleared
-  registers, MMX registers included, are zero and flags have their fixed
-  values. ARM Cortex-M and RISC-V reject both options.
+  writes no MMX register gets neither. On ARMv8-A, it clears `X0`-`X17` with
+  `MOV xN, #0`, and the SIMD&FP registers `V0`-`V7` and `V16`-`V31` with
+  `MOVI vN.2D, #0`, on all 128 bits. `V8`-`V15` are callee-saved and restored
+  in full. The pass is proved correct, and the lemma
+  `it_compile_prog_to_asm_ideal_regsP` states that at the return of the
+  compiled assembly export, cleared registers, MMX registers included, are
+  zero and flags have their fixed values. ARM Cortex-M and RISC-V reject both
+  options.
