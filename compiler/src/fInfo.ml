@@ -12,6 +12,7 @@ type f_annot = {
     max_call_depth        : Z.t option;
     stack_zero_strategy   : (Stack_zero_strategy.stack_zero_strategy * wsize option) option;
     comment               : string list;
+    dit                   : bool;
     f_user_annot          : annotations;
 }
 
@@ -23,6 +24,7 @@ let f_annot_empty = {
     max_call_depth        = None;
     stack_zero_strategy   = None;
     comment               = [];
+    dit                   = false;
     f_user_annot          = [];
   }
 

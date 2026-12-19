@@ -2076,8 +2076,8 @@ Proof. by repeat (exact: SvD.F.add_1 || apply: SvD.F.add_2). Qed.
 Lemma sem_lower_store_imm s0 s0' s1' ws ws' ii vi e pre aop es (w : word ws') lv tag :
   lower_store_imm fv vi ws e = Some (pre, (aop, es))
   -> disj_fvars (vars_lval lv)
-  -> sem_pexpr true (p_globs p) s0 e = ok (Vword w)
-  -> write_lval true (p_globs p) lv (Vword (zero_extend ws w)) s0' = ok s1'
+  -> sem_pexpr (p_globs p) s0 e = ok (Vword w)
+  -> write_lval (p_globs p) lv (Vword (zero_extend ws w)) s0' = ok s1'
   -> exists2 s2',
        esem p' ev (map (MkI ii) (pre ++ [:: Copn [:: lv ] tag (Oasm (BaseOp (None, aop))) es ])) s0' = ok s2'
        & eq_fv s1' s2'.
