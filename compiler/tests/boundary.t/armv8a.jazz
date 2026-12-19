@@ -1,0 +1,18 @@
+// A vector register and a call, in an export function.
+fn mix(reg u64 x y) -> reg u64 {
+  x ^= y;
+  x += 1;
+  return x;
+}
+
+export fn boundary(reg u64 p x) -> reg u64 {
+  reg u128 v w;
+  reg u64 r;
+  v = [:u128 p];
+  w = [:u128 p + 16];
+  v ^= w;
+  [:u128 p] = v;
+  r = [:u64 p];
+  r = mix(r, x);
+  return r;
+}
