@@ -165,11 +165,15 @@ module Armv8aTarget : AsmTargetBuilder.AsmTarget with
       Instr ("isb", [])
     ]
 
-  let dit_leave =
+  (* This code runs after register clearing, which cleared x16: with
+     [-clear-regs], x16 is cleared again once the caller's mode is back. *)
+  let dit_leave () =
     [
       Instr ("ldr", [ "x16"; "[sp], #16" ]);
       Instr ("msr", [ dit; "x16" ])
     ]
+    @ (if !Glob_options.clear_registers = None then []
+       else [ Instr ("mov", [ "x16"; "#0" ]) ])
 
   (* The return address (X30) is saved on the stack around the body of
      export functions; SP must stay 16-byte aligned. *)
@@ -178,7 +182,7 @@ module Armv8aTarget : AsmTargetBuilder.AsmTarget with
     :: (if annot.dit then dit_enter else [])
 
   let function_tail (annot : FInfo.f_annot) =
-    (if annot.dit then dit_leave else [])
+    (if annot.dit then dit_leave () else [])
     @ [
       Instr ("ldr", [ "x30"; "[sp], #16" ]);
       Instr ("ret", [])

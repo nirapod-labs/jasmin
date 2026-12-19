@@ -38,3 +38,17 @@ body and restores the caller's value; [#[dit=no]] opts out.
   dit_add:
    mrs  x16, s3_3_c4_c2_5
   add:
+
+Register clearing runs before the caller's value is restored, so the restore
+clears its scratch register x16 again.
+
+  $ ../jasminc -arch armv8a -system linux -clear-regs-fence $F -o clear.s
+  $ sed -n '/^dit_add:/,/ret$/p' clear.s | tail -n 8 | tr '\t' ' '
+   cmp  x1, x1
+   dsb sy
+   isb
+   ldr  x16, [sp], #16
+   msr  s3_3_c4_c2_5, x16
+   mov  x16, #0
+   ldr  x30, [sp], #16
+   ret
