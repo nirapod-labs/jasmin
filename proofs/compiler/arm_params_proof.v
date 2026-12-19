@@ -1093,6 +1093,7 @@ Definition arm_h_params : h_architecture_params arm_params :=
     hap_hagp        := arm_hagparams;
     hap_hshp        := arm_hshp;
     hap_hszp        := arm_hszparams;
+    hap_hcrp        := clear_registers_proof.h_clear_registers_unsupported;
     hap_is_move_opP := arm_is_move_opP;
   |}.
 

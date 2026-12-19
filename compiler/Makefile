@@ -24,6 +24,10 @@ CHECKCATS ?= \
 	armv8a-stack-zero-unrolled \
 	risc-v-stack-zero-loop \
 	risc-v-stack-zero-unrolled \
+	x86-64-clear-regs \
+	x86-64-stack-zero-clear-regs \
+	armv8a-clear-regs \
+	armv8a-stack-zero-clear-regs \
 	CCT CCT-riscv CCT-cortex-m3 CCT-DOIT CCT-DOIT-riscv CCT-DOIT-cortex-m3 CCT-DOIT-arm-m4 CCT-DOIT-armv8.1m SCT
 
 # --------------------------------------------------------------------

@@ -334,6 +334,7 @@ Definition arm_params : architecture_params :=
     ap_lap := arm_laparams;
     ap_agp := arm_agparams;
     ap_szp := arm_szparams;
+    ap_crp := clear_registers.clear_registers_unsupported;
     ap_shp := arm_shparams;
     ap_is_move_op := arm_is_move_op;
   |}.

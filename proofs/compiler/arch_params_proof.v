@@ -16,6 +16,7 @@ Require
   lowering
   stack_alloc_params_proof
   stack_zeroization_proof
+  clear_registers_proof
   slh_lowering_proof.
 Require Export arch_params.
 
@@ -125,6 +126,10 @@ Record h_architecture_params
     (* Stack zeroization hypotheses. See [stack_zeroization_proof.v]. *)
     hap_hszp :
       stack_zeroization_proof.h_stack_zeroization_params (ap_szp aparams);
+
+    (* Register clearing hypotheses. See clear_registers_proof.v. *)
+    hap_hcrp :
+      clear_registers_proof.h_clear_registers_params (ap_crp aparams);
 
     (* ------------------------------------------------------------------------ *)
     (* Shared across multiple passes. *)
