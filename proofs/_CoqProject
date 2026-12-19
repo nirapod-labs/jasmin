@@ -74,6 +74,8 @@ compiler/armv8a.v
 compiler/armv8a_boundary_check.v
 compiler/armv8a_clear_registers_proof.v
 compiler/armv8a_decl.v
+compiler/armv8a_simd.v
+compiler/armv8a_simd_lemmas.v
 compiler/armv8a_extra.v
 compiler/armv8a_instr_decl.v
 compiler/armv8a_lowering.v
