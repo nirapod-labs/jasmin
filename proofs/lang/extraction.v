@@ -90,4 +90,7 @@ Separate Extraction
   wint_int
   toec_prog
   type_checking
-  safety.
+  safety
+  boundary_check
+  x86_boundary_check
+  armv8a_boundary_check.

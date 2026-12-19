@@ -51,6 +51,8 @@ module Armv8a (Lowering_params : Armv8a_input) = struct
 
   let callstyle = Arch_full.ByReg { call = Some Armv8a_decl.R30; return = true }
 
+  let boundary_check_params = Some Armv8a_boundary_check.armv8a_bcparams
+
   (* X16 and X17 are the AAPCS64 intra-procedure-call scratch registers
      (IP0/IP1), the ones a linker's long-branch stub is allowed to use. The
      stubs of GNU ld and LLD only use X16, but the AAPCS64 reserves both for

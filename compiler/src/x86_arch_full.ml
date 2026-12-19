@@ -38,6 +38,8 @@ module X86_core = struct
 
   let callstyle = Arch_full.StackDirect
 
+  let boundary_check_params = Some X86_boundary_check.x86_bcparams
+
   (* A "call" to a symbol defined in the same object is resolved by the
      linker without any thunk on x86-64. *)
   let veneer_registers = []

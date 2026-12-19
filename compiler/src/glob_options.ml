@@ -74,6 +74,13 @@ let dit = ref false
 let clear_registers = ref None
 let set_clear_registers crs () = clear_registers := Some crs
 
+(* -check-boundary <cap> runs the boundary checker on every export after
+   assembly generation, with call depth at most <cap>. *)
+let check_boundary = ref None
+let set_check_boundary cap =
+  if cap < 0 then raise (Arg.Bad "-check-boundary: the depth must be nonnegative");
+  check_boundary := Some cap
+
 let callee_saved_strategy_options =
   [ "tight", CSS_Tight; "pessimistic", CSS_Pessimistic; "optimistic", CSS_Optimistic ]
 
@@ -239,6 +246,9 @@ let options = [
     "-clear-regs-fence",
       Arg.Unit (set_clear_registers Clear_registers.CRSregs_fence),
       " Same as -clear-regs, followed by a speculation barrier";
+    "-check-boundary",
+      Arg.Int set_check_boundary,
+      "[cap] After assembly generation, check the structure of every export (boundary_check.v) with call depth at most cap; print PASS or FAIL for each, and exit with status 1 if one fails";
     "-pliveness", Arg.Set print_liveness, " Print liveness information during register allocation"
   ] @  List.map print_option Compiler.compiler_step_list @ List.map stop_after_option Compiler.compiler_step_list
 

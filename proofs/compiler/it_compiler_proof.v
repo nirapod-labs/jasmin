@@ -61,6 +61,7 @@ Require Import
 
 Require Import asm_invariant hoare_valid.
 Require Import xrutt xrutt_facts.
+Require Import linear_ra ra_passes asm_ra.
 Import Utf8.
 
 Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
@@ -998,6 +999,15 @@ Definition zeroized_s fn ms mt mt' :=
   cparams.(stack_zero_info) fn <> None ->
   forall p, zeroized_p ms mt mt' p.
 
+(* Window that stack zeroization clears in export [fn], [sz] bytes below
+   [align_word al top]. [top] is the stack pointer at entry, [al] the
+   alignment of [fn]'s frame and [sz] its maximal stack use, from [sz_post]
+   in stack_zeroization_proof.v. [zeroized_s] keeps only "unchanged or 0",
+   byte by byte. This definition says that every byte of the window is 0. *)
+Definition zeroized_window fn (al : wsize) (sz : Z) (top : pointer) mt' :=
+  cparams.(stack_zero_info) fn <> None ->
+  zero_between mt' (align_word al top - wrepr Uptr sz)%R sz.
+
 Definition lget_vars (xs : seq var_i) (vm : Vm.t) : seq value :=
   [seq vm.[v_var x] | x <- xs].
 Definition lget_args (lfd : lfundef) := lget_vars lfd.(lfd_arg).
@@ -1285,6 +1295,26 @@ rewrite wunsigned_sub; last exact: alloc'''.
 by rewrite Z.sub_add_distr Z.sub_diag Z.sub_0_l Z.opp_involutive.
 Qed.
 
+(* Window fact of stack zeroization, [read_zero] in [sz_post], which
+   [trans_post_ovm_lin] weakens to [zeroized_s]. *)
+Lemma trans_post_ovm_lin_window szi lp fn sfd lfd tfd i1 i2 i3 o1 o4 :
+  isSome (szi fn) = isSome (cparams.(stack_zero_info) fn) ->
+  get_fundef (p_funcs sp) fn = Some sfd ->
+  get_fundef (lp_funcs lp) fn = Some lfd ->
+  ovm_pre sp rip fn i1 i2 ->
+  lin_sz_pre lp fn lfd i2 i3 ->
+  rcompose (ovm_post' fn i1 i2) (lin_sz_post szi sp lp fn tfd i2 i3) o1 o4 ->
+  zeroized_window fn tfd.(lfd_align) tfd.(lfd_stk_max) (top_stack i1.(fmem))
+    o4.(emem).
+Proof.
+move=> hszi get_sfd get_lfd [_ mem_i12 _] [+ _] [o2 _ [o3 _ +]].
+rewrite /lin_pre /sz_post get_sfd get_lfd => -[rsp_i3 _ _ _ _ _ _].
+rewrite rsp_i3 mem_i12 => -[_ [[<-] _ _ mmz_o34]] hsz.
+move: mmz_o34 hszi; rewrite /match_mem_zero_export.
+case: (szi fn) => [[szs ows] mmz_o34 _ | _]; first exact: mmz_o34.(read_zero).
+by case: (cparams.(stack_zero_info) fn) hsz.
+Qed.
+
 Lemma trans_pre_lin_sz_lin_sz lp fn sfd lfd i1 i3 :
   linear_prog aparams.(ap_lip) sp = ok lp ->
   lfd.(lfd_align) = sfd.(f_extra).(sf_align) ->
@@ -1332,7 +1362,11 @@ Qed.
    (2) lutt_xrutt_trans_l should be stated in weakened form *)
 
 
-Lemma it_compiler_back_endP {fn} :
+(* [back_end_post], and the window fact of stack zeroization. When it is
+   enabled for [fn], the [lfd_stk_max lfd] bytes below the entry stack pointer
+   aligned to [lfd_align lfd] are 0 in the final memory.
+   [it_compiler_back_endP] is its first half. *)
+Lemma it_compiler_back_end_windowP {fn} :
   compiler_back_end aparams cparams entries sp = ok tp ->
   fn \in entries ->
   exists lfd,
@@ -1342,7 +1376,10 @@ Lemma it_compiler_back_endP {fn} :
           (back_end_pre lfd)
           (isem_stack sp rip fn)
           (isem_linear tp fn)
-          (back_end_post fn lfd) ].
+          (fun s t s' t' =>
+             back_end_post fn lfd s t s' t'
+             /\ zeroized_window fn lfd.(lfd_align) lfd.(lfd_stk_max)
+                  (top_stack s.(fmem)) t'.(emem)) ].
 Proof using haparams rsp_in_callee_saved.
 move=> /[dup] /compiler_back_end_meta
   [rip_tp_sp rsp_tp_sp gd_tp_sp].
@@ -1460,7 +1497,11 @@ apply: (wkequiv_io_trans
   + by rewrite -stkmax_cfd -stkmax_zfd.
   by rewrite -arg_cfd -arg_zfd.
   (* Avoid [=> //] to track hypotheses more easily. *)
-- move=> >; apply: (trans_post_ovm_lin ok_lp ok_zfd _ get_sfd get_lfd).
+- move=> > h12 h23 hpost; split; last first.
+  + apply: (trans_post_ovm_lin_window _ get_sfd get_lfd h12 h23 hpost).
+    by rewrite /szi; case: stack_zero_info => [[]|].
+  move: h12 h23 hpost.
+  apply: (trans_post_ovm_lin ok_lp ok_zfd _ get_sfd get_lfd).
   + by rewrite /szi; case: stack_zero_info => [[]|].
   + by rewrite exp_sfd.
   + reflexivity.
@@ -1496,6 +1537,157 @@ exists ptr; split=> //.
 - by rewrite hscs.
 - by move=> x hx; rewrite hres // hres' // -res_zfd.
 by rewrite -hmem'.
+Qed.
+
+Lemma it_compiler_back_endP {fn} :
+  compiler_back_end aparams cparams entries sp = ok tp ->
+  fn \in entries ->
+  exists lfd,
+    [/\ get_fundef tp.(lp_funcs) fn = Some lfd
+      , lfd.(lfd_export)
+      & wkequiv_io
+          (back_end_pre lfd)
+          (isem_stack sp rip fn)
+          (isem_linear tp fn)
+          (back_end_post fn lfd) ].
+Proof using haparams rsp_in_callee_saved.
+move=> ok_tp ok_fn.
+have [lfd [get_lfd exp_lfd w]] := it_compiler_back_end_windowP ok_tp ok_fn.
+exists lfd; split => //.
+by apply: wkequiv_io_weaken w => // > _ [].
+Qed.
+
+(* ---- Return-address integrity ------------------------------------------- *)
+
+Lemma xrutt_Ret_target {E1 E2 : Type -> Type} {R1 R2 : Type}
+  (EE1 : forall X, E1 X -> bool) REv RAns (RR : R1 -> R2 -> Prop) t1 t2 r1 :
+  xrutt.xrutt EE1 (@nocutoff E2) REv RAns RR t1 t2 -> t1 ≈ Ret r1 ->
+  exists2 r2, t2 ≈ Ret r2 & RR r1 r2.
+Proof.
+  move=> h h1; have h' := xrutt_facts.xrutt_cong_eutt h h1.
+  case: (xrutt.xrutt_inv_Ret_l h') => [[r2 [h2 hr]] | [? [? [? [hcut _]]]]]; last by [].
+  by exists r2 => //; apply: euttge_sub_eutt.
+Qed.
+
+(* In the program that the back end produces, the linear run of an export
+   respects the call/return discipline [linear_ra.lra_run] when the
+   stack-level source run returns. Commands appended by stack zeroization
+   and register clearing must have the shapes [ra_passes.sz_cmd_ok] and
+   [ra_passes.cr_cmd_ok]. *)
+Lemma it_compiler_back_end_ra {fn lfd} :
+  compiler_back_end aparams cparams entries sp = ok tp ->
+  fn \in entries ->
+  sz_cmd_ok (ap_szp aparams) ->
+  cr_cmd_ok (ap_crp aparams) ->
+  get_fundef tp.(lp_funcs) fn = Some lfd ->
+  forall s t s', back_end_pre lfd s t -> isem_stack sp rip fn s ≈ Ret s' ->
+  lra_run tp (linear_sem.endpc tp fn) (ls_export_initial (escs t) (emem t) (evm t) fn) [::].
+Proof using haparams rsp_in_callee_saved.
+move=> /[dup] /compiler_back_end_meta
+  [rip_tp_sp rsp_tp_sp gd_tp_sp].
+rewrite /compiler_back_end; t_xrbindP => ok_export checked_p lp ok_lp.
+move=> _ zp ok_zp.
+move=> _ cp ok_cp.
+move=> _ tp' ok_tp.
+move=> _ ?; subst tp'.
+move=> /InP ok_fn hszok hcrok get_lfd0 s t s' hpre hsrc.
+
+move: ok_export; rewrite /check_export /= => /allMP - /(_ _ ok_fn).
+case get_sfd: get_fundef => [fd|//]; t_xrbindP=> exp_sfd.
+set szi := (X in stack_zeroization_lprog _ X) in ok_zp.
+
+set vtmp := var_tmps aparams.
+have vtmp_not_magic : disjoint vtmp (magic_variables sp).
+- exact: [elaborate var_tmp_not_magic] checked_p.
+
+have get_lfd := [elaborate get_fundef_p' ok_lp get_sfd].
+set lfd1 := (X in _ = Some X) in get_lfd.
+
+have hexp : is_export sp fn by exists fd => //; apply/is_RAnoneP/exp_sfd.
+
+have wovm := [elaborate
+  merge_varmaps_export_call_checkP
+    (p := sp) (global_data := rip) (fn := fn) checked_p hexp ] .
+set var_tmps := (X in isem_exportcall_check X) in wovm.
+
+have cs_not_arr :
+  forall x, Sv.In x one_varmap.callee_saved -> ~ is_arr_var x.
++ by move=> x /sv_of_listP /mapP [/= r _ ->]; case: r.
+have wlin := [elaborate
+  linear_exportcallP
+    (hap_hlip haparams) vtmp_not_magic ok_lp cs_not_arr
+    (gd := rip) (fn := fn) ].
+
+have [zfd ok_zfd get_zfd] :=
+  [elaborate stack_zeroization_lprog_get_fundef ok_zp get_lfd ].
+have [rip_lp_zp rsp_lp_zp _] := [elaborate
+  stack_zeroization_lprog_invariants ok_zp].
+have [_ al_zfd _ arg_zfd _ res_zfd exp_zfd cs_zfd stkmax_zfd _] :=
+  [elaborate stack_zeroization_lfd_invariants ok_zfd].
+
+have := istack_zeroization_lprogP
+  (wE := with_Error0) (hap_hszp haparams) _ ok_zp get_lfd.
+rewrite ([elaborate lp_rspE ok_lp]) -/szi => /(_ _ rsp_in_callee_saved) wsz.
+
+have [cfd ok_cfd get_cfd] := [elaborate
+  clear_registers_proof.clear_registers_lprog_get_fundef ok_cp get_zfd ].
+have [rip_zp_cp rsp_zp_cp _] := [elaborate
+  clear_registers_proof.clear_registers_lprog_invariants ok_cp].
+have [_ al_cfd _ arg_cfd _ res_cfd exp_cfd cs_cfd stkmax_cfd _] := [elaborate
+  clear_registers_proof.clear_registers_lfd_invariants ok_cfd].
+have wcr := clear_registers_proof.iclear_registers_lprogP
+  (wE := with_Error0) (rE0 := HandlerContract) (hap_hcrp haparams) ok_cp
+  get_zfd.
+
+have get_tfd := [elaborate get_fundef_tunnel_program ok_tp get_cfd].
+have [rip_cp_tp [rsp_cp_tp [globs_cp_tp _]]] := [elaborate
+  it_tunneling_proof.tunnel_program_invariants ok_tp].
+set tfd := (X in _ = Some X) in get_tfd.
+have ? : lfd = tfd by move: get_lfd0; rewrite get_tfd => -[].
+subst lfd.
+
+have [i2 hovm hlinsz] : exists2 i2, ovm_pre sp rip fn s i2 & lin_sz_pre lp fn lfd1 i2 t.
+- move: hpre.
+  apply: (trans_pre_ovm_lin_sz rsp_tp_sp rip_tp_sp) get_sfd get_lfd.
+  + by rewrite rsp_lp_zp rsp_zp_cp rsp_cp_tp.
+  + by rewrite rip_lp_zp rip_zp_cp rip_cp_tp.
+  + by rewrite -al_cfd -al_zfd.
+  + by rewrite -al_cfd -al_zfd.
+  + by rewrite -exp_cfd -exp_zfd.
+  + by rewrite -exp_cfd -exp_zfd.
+  + by rewrite -cs_cfd -cs_zfd.
+  + by rewrite -stkmax_cfd -stkmax_zfd.
+  + by rewrite -stkmax_cfd -stkmax_zfd.
+  by rewrite -arg_cfd -arg_zfd.
+have hexp1 : lfd_export lfd1 by rewrite /= exp_sfd.
+have hal1 : lfd_align lfd1 = sf_align (f_extra fd) by [].
+have hmax1 : lfd_stk_max lfd1 = sf_stk_max (f_extra fd) by [].
+have [i3 hlin hsz] :=
+  trans_pre_lin_sz_lin_sz ok_lp hal1 hexp1 hmax1 get_sfd get_lfd hlinsz.
+have ? : i3 = t by case: hsz => ? [].
+subst i3.
+
+have [s2 hsrc2 _] := xrutt_Ret_target (wovm _ _ hovm) hsrc.
+have hra_lp := [elaborate linear_exportcall_ra (rE0 := HandlerContract) (hap_hlip haparams) vtmp_not_magic ok_lp hlin hsrc2].
+have [o_lp hlp _] := xrutt_Ret_target (wlin _ _ hlin) hsrc2.
+have [o_zp hzp _] := xrutt_Ret_target (wsz _ _ hsz) hlp.
+have [o_cp hcp _] := xrutt_Ret_target (wcr _ _ erefl) hzp.
+have htp : ilsem_exportcall (wE := with_Error0) tp fn t ≈ Ret o_cp.
+- by rewrite -(tunnel_funcs (sip := sip_of_asm_e) ok_tp fn t).
+
+have hra_zp := sz_lra_run (hap_hszp haparams) hszok ok_zp get_lfd hra_lp
+                 (lterm_of_exportcall hzp).
+have hra_cp := cr_lra_run (hap_hcrp haparams) hcrok ok_cp get_zfd hra_zp
+                 (lterm_of_exportcall hcp).
+have hsize : size (lfd_body tfd) = size (lfd_body cfd).
+- by rewrite /tfd /tunneling.tunnel_lfundef /= /tunneling.tunnel_lcmd /tunneling.tunnel_engine /tunneling.tunnel_head size_map.
+have hwfend : wfend (sip := sip_of_asm_e) cp (fn, size (lfd_body cfd)) by rewrite /wfend /= get_cfd.
+apply: (lra_run_ext (cond1 := untilpc (fn, size (lfd_body cfd)))).
+- by move=> ls; rewrite (endpc_untilpc get_tfd) hsize.
+apply: (tunnel_lra_run ok_tp hwfend).
+- exact: (lra_run_ext (endpc_untilpc get_cfd) hra_cp).
+apply: (lterm_ext _ (lterm_of_exportcall htp)).
+by move=> ls; rewrite (endpc_untilpc get_tfd) hsize.
 Qed.
 
 (* Tunneling changes neither the writes nor the calls of a function, hence
@@ -1730,6 +1922,12 @@ have := F f; rewrite (hflags _ _ hin).
 by case: (asm_flag xm f) => [b'|] //= ->.
 Qed.
 
+(* Maximal stack use of an export function, read off its assembly. For an
+   export, [asm_fd_total_stack] is [lfd_stk_max] plus alignment padding
+   [wsize_size asm_fd_align - 1], as in [lfd_total_stack]. *)
+Definition asm_fd_stk_max (xfd : asm_fundef) : Z :=
+  (xfd.(asm_fd_total_stack) - (wsize_size xfd.(asm_fd_align) - 1))%Z.
+
 Section BACK_END_TO_ASM.
 
 Context
@@ -1776,9 +1974,10 @@ Definition back_end_cleared_written fn : seq var :=
     else [::]
   else [::].
 
-(* [back_end_to_asm_post], and [ideal_regs] when register clearing is enabled
-   for [fn]. *)
-Lemma it_compiler_back_end_to_asm_crP {fn} :
+(* [back_end_to_asm_post], and both clearing facts: [ideal_regs] when
+   register clearing is enabled for [fn], and [zeroized_window], stated with
+   the static [asm_fd_align] and [asm_fd_stk_max] of [xfd]. *)
+Lemma it_compiler_back_end_to_asm_clearP {fn} :
   compiler_back_end_to_asm aparams cparams entries sp = ok xp ->
   fn \in entries ->
   exists xfd,
@@ -1789,9 +1988,11 @@ Lemma it_compiler_back_end_to_asm_crP {fn} :
           (isem_stack sp rip fn)
           (isem_asm xp fn)
           (fun s t s' t' =>
-             back_end_to_asm_post fn xfd s t s' t'
-             /\ (clear_registers_info cparams fn <> None ->
-                 ideal_regs (back_end_cleared_written fn) xfd t'))
+             [/\ back_end_to_asm_post fn xfd s t s' t'
+               , clear_registers_info cparams fn <> None ->
+                 ideal_regs (back_end_cleared_written fn) xfd t'
+               & zeroized_window fn xfd.(asm_fd_align) (asm_fd_stk_max xfd)
+                   (top_stack s.(fmem)) t'.(asm_mem) ])
    ].
 Proof using haparams.
 rewrite /compiler_back_end_to_asm; t_xrbindP=> lp ok_lp ok_xp ok_fn.
@@ -1807,7 +2008,7 @@ have cs_not_arr :
 - move=> x /sv_of_listP /mapP [/= r _ ->]; by case: r.
 
 have [lfd [get_lfd lfd_export w_be]] :=
-  it_compiler_back_endP (tp := lp) rip rsp_in_callee_saved ok_lp
+  it_compiler_back_end_windowP (tp := lp) rip rsp_in_callee_saved ok_lp
     ok_fn.
 have [xfd ok_get_xfd ok_xfd] := ok_get_fundef ok_xp get_lfd.
 case/assemble_fdI: (ok_xfd) =>
@@ -1824,7 +2025,9 @@ have {}w_be :
     (fun s t s' t' =>
        clear_registers_proof.cr_cleared (sip := sip_of_asm_e) (ap_crp aparams)
          (clear_registers_info cparams) lp fn lfd (evm t')
-       /\ back_end_post fn lfd s t s' t').
+       /\ (back_end_post fn lfd s t s' t'
+           /\ zeroized_window fn lfd.(lfd_align) lfd.(lfd_stk_max)
+                (top_stack s.(fmem)) t'.(emem))).
 - move=> s t hpre.
   have := lutt_xrutt_trans_r
     (it_compiler_back_end_cleared ok_lp get_lfd t) (w_be _ _ hpre).
@@ -1869,8 +2072,17 @@ apply: (
          (top_stack (fmem fs)) (lp_rip lp) (lp_rsp lp) xm
          callee_saved_not_bool).
   exact: Meq.
-- move=> fs ls xm fs' xm' _ [_ Meq] [ls' [hcl [hvals hmm' hscs' hzero]] Meq'].
-  split; last first.
+- move=> fs ls xm fs' xm' _ [_ Meq]
+    [ls' [hcl [[hvals hmm' hscs' hzero] hwin]] Meq'].
+  split; first last.
+  + have [_ <- _ _ _ _ _ _] := Meq'.
+    have [al_xfd stk_xfd] :
+      asm_fd_align xfd = lfd_align lfd
+      /\ asm_fd_total_stack xfd = lfd_total_stack lfd by rewrite hxfd.
+    have -> : asm_fd_stk_max xfd = lfd_stk_max lfd.
+    * rewrite /asm_fd_stk_max al_xfd stk_xfd /lfd_total_stack lfd_export.
+      lia.
+    by rewrite al_xfd.
   + move=> hcrs.
     have -> : back_end_cleared_written fn
               = clear_registers.cleared_written_regs (ap_crp aparams) lp fn lfd.
@@ -1906,9 +2118,64 @@ Lemma it_compiler_back_end_to_asmP {fn} :
    ].
 Proof using haparams.
 move=> ok_xp ok_fn.
-have [xfd [get_xfd exp_xfd w]] := it_compiler_back_end_to_asm_crP ok_xp ok_fn.
+have [xfd [get_xfd exp_xfd w]] :=
+  it_compiler_back_end_to_asm_clearP ok_xp ok_fn.
 exists xfd; split => //.
 by apply: wkequiv_io_weaken w => // > _ [].
+Qed.
+
+(* An export's assembly run respects the call/return discipline
+   [asm_ra.asm_ra_run], every JMPI counted as a return, when the
+   stack-level source run returns. *)
+Lemma it_compiler_back_end_to_asm_ra {fn xfd} :
+  compiler_back_end_to_asm aparams cparams entries sp = ok xp ->
+  fn \in entries ->
+  sz_cmd_ok (ap_szp aparams) ->
+  cr_cmd_ok (ap_crp aparams) ->
+  get_fundef xp.(asm_funcs) fn = Some xfd ->
+  forall fs xm fs', back_end_to_asm_pre xfd fs xm -> isem_stack sp rip fn fs ≈ Ret fs' ->
+  asm_ra_run xp xpredT (fn, size (asm_fd_body xfd))
+    {| asm_m := xm; asm_f := fn; asm_c := asm_fd_body xfd; asm_ip := 0 |} [::].
+Proof using haparams.
+rewrite /compiler_back_end_to_asm; t_xrbindP=> lp ok_lp ok_xp ok_fn hszok hcrok get_xfd.
+move=> fs xm fs' [hrsp hrip hargs hmm hscs hstk] hsrc.
+have [disj_rip ok_lp_rsp ok_globs ok_funcs] := assemble_progP ok_xp.
+have [_ meta_rsp _] := compiler_back_end_meta ok_lp.
+have rsp_in_callee_saved :
+    Sv.In (vid sp.(p_extra).(sp_rsp)) one_varmap.callee_saved.
+- rewrite -meta_rsp -ok_lp_rsp.
+  apply/sv_of_listP.
+  exact: (map_f var_of_asm_typed_reg callee_saved_has_rsp).
+have [lfd [get_lfd lfd_export _]] :=
+  it_compiler_back_end_windowP (tp := lp) rip rsp_in_callee_saved ok_lp ok_fn.
+have [xfd' ok_get_xfd ok_xfd] := ok_get_fundef ok_xp get_lfd.
+move: ok_get_xfd; rewrite get_xfd => -[?]; subst xfd'.
+case/assemble_fdI: (ok_xfd) =>
+  rsp_not_arg ok_callee_saved_lfd
+  [] xbody [] xargs [] xres
+  [] ok_xbody ok_xargs ok_xres hxfd ok_call_conv.
+have Meq : lom_eqv (mk_ptr (lp_rip lp))
+    (estate_of_asm_mem (top_stack (fmem fs)) (lp_rip lp) (lp_rsp lp) xm) xm.
+- exact: (lom_eqv_estate_of_asm_mem (top_stack (fmem fs)) (lp_rsp lp) xm disj_rip).
+set ls := estate_of_asm_mem (top_stack (fmem fs)) (lp_rip lp) (lp_rsp lp) xm.
+have hbe : back_end_pre lp rip lfd fs ls.
+- split => /=.
+  * rewrite -hrsp -ok_lp_rsp.
+    exact:
+      (get_var_vmap_of_asm_mem
+         _ (lp_rip lp) (to_ident ad_rsp) xm (ARReg ad_rsp)).
+  * rewrite -hrip; by case: Meq.
+  * rewrite /lget_args (lget_vars_vmap_of_asm_mem
+      (top_stack (fmem fs)) (lp_rip lp) (lp_rsp lp) xm ok_xargs).
+    by move: hargs; rewrite hxfd /=.
+  * exact: hmm.
+  * exact: hscs.
+  * exact: (vm_init_vmap_of_asm_mem_is_typed_reg
+      (top_stack (fmem fs)) (lp_rip lp) (lp_rsp lp) xm
+      ok_callee_saved_lfd).
+  * by move: hstk; rewrite hxfd /=.
+have hra := it_compiler_back_end_ra (tp := lp) (rip := rip) rsp_in_callee_saved ok_lp ok_fn hszok hcrok get_lfd hbe hsrc.
+exact: (iasm_gen_exportcall_ra (hap_hagp haparams) ok_xp Meq get_lfd get_xfd hra).
 Qed.
 
 End BACK_END_TO_ASM.
@@ -1975,10 +2242,12 @@ Definition cleared_written fn : seq var :=
     back_end_cleared_written entries sp fn
   else [::].
 
-(* [full_post], and [ideal_regs] when register clearing is enabled for [fn].
-   [it_compile_prog_to_asmP] and [it_compile_prog_to_asm_ideal_regsP] are
-   its two halves. *)
-Lemma it_compile_prog_to_asm_crP {fn} :
+(* [full_post], and both clearing facts: [ideal_regs] when register clearing
+   is enabled for [fn], and [zeroized_window] below the assembly's entry
+   stack pointer when stack zeroization is enabled for [fn].
+   [it_compile_prog_to_asmP], [it_compile_prog_to_asm_ideal_regsP] and
+   [it_compile_prog_to_asm_zero_windowP] are its parts. *)
+Lemma it_compile_prog_to_asm_clearP {fn} :
   compile_prog_to_asm aparams cparams entries up = ok xp ->
   fn \in entries ->
   exists xfd,
@@ -1989,9 +2258,11 @@ Lemma it_compile_prog_to_asm_crP {fn} :
           (isem_unit up fn)
           (isem_asm xp fn)
           (fun s t s' t' =>
-             full_post fn xfd s t s' t'
-             /\ (clear_registers_info cparams fn <> None ->
-                 ideal_regs (cleared_written fn) xfd t'))
+             [/\ full_post fn xfd s t s' t'
+               , clear_registers_info cparams fn <> None ->
+                 ideal_regs (cleared_written fn) xfd t'
+               & zeroized_window fn xfd.(asm_fd_align) (asm_fd_stk_max xfd)
+                   (t.(asm_reg) ad_rsp) t'.(asm_mem) ])
    ].
 Proof using haparams.
 rewrite /compile_prog_to_asm; t_xrbindP => sp ok_sp ok_xp ok_fn.
@@ -2003,7 +2274,7 @@ case: hpre => mi [hmga hesp hscs_eq hrsp_eq hwfa hfuim].
 have FE := it_compiler_front_endP ok_sp ok_fn.
 
 have [xfd2 [get_xfd2 _ BE]] :=
-  it_compiler_back_end_to_asm_crP (asm_rip xm) ok_xp ok_fn.
+  it_compiler_back_end_to_asm_clearP (asm_rip xm) ok_xp ok_fn.
 
 have heq_xfd : xfd2 = xfd by move: get_xfd2; rewrite get_xfd => [[->]].
 subst xfd2.
@@ -2151,10 +2422,12 @@ apply: xrutt_weaken_v1;
 - by move=> T1 T2 e1 e2 [T3 e3] [_ [_ []]].
 - move=> T1 T2 e1 t1 e2 t2 hpost T3 e3 [hpre3 hpre13] hpre32.
   by case: e1 t1 hpost hpre13 => //.
-- move=> fs' xm' [] fs_sp' h_fe_post [hinv' [h_be_post' hcr]].
-  split; last by rewrite /cleared_written ok_sp; exact: hcr.
+- move=> fs' xm' [] fs_sp' h_fe_post [hinv' [h_be_post' hcr hwin]].
+  split;
+    [| by rewrite /cleared_written ok_sp; exact: hcr
+     | by rewrite hrsp_eq (ss_top_stack hmga.(ma_stack_stable)) ].
   have h_be_post := conj hinv' h_be_post'.
-  clear hinv' h_be_post' hcr.
+  clear hinv' h_be_post' hcr hwin.
   split.
   + have [hmem_s [hmem_u [_ _ hext _ _]]] := h_fe_post.
     have [[hrip_eq hss_xm] [_ hmm _ _]] := h_be_post.
@@ -2225,7 +2498,7 @@ Lemma it_compile_prog_to_asmP {fn} :
    ].
 Proof using haparams.
 move=> ok_xp ok_fn.
-have [xfd [get_xfd exp_xfd w]] := it_compile_prog_to_asm_crP ok_xp ok_fn.
+have [xfd [get_xfd exp_xfd w]] := it_compile_prog_to_asm_clearP ok_xp ok_fn.
 exists xfd; split => //.
 by apply: wkequiv_io_weaken w => // > _ [].
 Qed.
@@ -2249,9 +2522,168 @@ Lemma it_compile_prog_to_asm_ideal_regsP {fn} :
    ].
 Proof using haparams.
 move=> ok_xp ok_fn hcrs.
-have [xfd [get_xfd exp_xfd w]] := it_compile_prog_to_asm_crP ok_xp ok_fn.
+have [xfd [get_xfd exp_xfd w]] := it_compile_prog_to_asm_clearP ok_xp ok_fn.
 exists xfd; split => //.
-by apply: wkequiv_io_weaken w => // > _ [? /(_ hcrs)].
+by apply: wkequiv_io_weaken w => // > _ [? /(_ hcrs) ? _].
+Qed.
+
+(* T_seq for the stack. When stack zeroization is enabled for [fn], every run
+   related to a source run by [full_pre] satisfies [full_post], and its final
+   assembly memory is 0 on the whole window that the pass clears. This
+   window is [asm_fd_stk_max xfd] bytes below the assembly's entry stack
+   pointer aligned to [asm_fd_align xfd]. Both bounds are static. [full_post]
+   keeps only [zeroized_u], each byte unchanged or 0. *)
+Lemma it_compile_prog_to_asm_zero_windowP {fn} :
+  compile_prog_to_asm aparams cparams entries up = ok xp ->
+  fn \in entries ->
+  cparams.(stack_zero_info) fn <> None ->
+  exists xfd,
+    [/\ get_fundef xp.(asm_funcs) fn = Some xfd
+      , xfd.(asm_fd_export)
+      & wkequiv_io
+          (full_pre fn xfd)
+          (isem_unit up fn)
+          (isem_asm xp fn)
+          (fun s t s' t' =>
+             full_post fn xfd s t s' t'
+             /\ zero_between t'.(asm_mem)
+                  (align_word xfd.(asm_fd_align) (t.(asm_reg) ad_rsp)
+                   - wrepr Uptr (asm_fd_stk_max xfd))%R
+                  (asm_fd_stk_max xfd))
+   ].
+Proof using haparams.
+move=> ok_xp ok_fn hszi.
+have [xfd [get_xfd exp_xfd w]] := it_compile_prog_to_asm_clearP ok_xp ok_fn.
+exists xfd; split => //.
+by apply: wkequiv_io_weaken w => // > _ [? _ /(_ hszi)].
+Qed.
+
+(* An export's assembly run respects the call/return discipline
+   [asm_ra.asm_ra_run], every JMPI counted as a return, from a state related
+   by [full_pre] to a source state whose run returns. *)
+Lemma it_compile_prog_to_asm_ra {fn xfd0} :
+  compile_prog_to_asm aparams cparams entries up = ok xp ->
+  fn \in entries ->
+  sz_cmd_ok (ap_szp aparams) ->
+  cr_cmd_ok (ap_crp aparams) ->
+  get_fundef xp.(asm_funcs) fn = Some xfd0 ->
+  forall fs xm fs', full_pre fn xfd0 fs xm -> isem_unit up fn fs ≈ Ret fs' ->
+  asm_ra_run xp xpredT (fn, size (asm_fd_body xfd0))
+    {| asm_m := xm; asm_f := fn; asm_c := asm_fd_body xfd0; asm_ip := 0 |} [::].
+Proof using haparams.
+move=> + + hszok hcrok get_xfd0 fs xm fs' hpre hsrc.
+rewrite /compile_prog_to_asm; t_xrbindP => sp ok_sp ok_xp ok_fn.
+have [sfd [xfd [get_sfd get_xfd xfd_export align_args_eq]]] :=
+  compiler_back_end_to_asm_get_fundef ok_xp ok_fn.
+have ? : xfd0 = xfd by move: get_xfd0; rewrite get_xfd => -[].
+subst xfd0.
+case: hpre => mi [hmga hesp hscs_eq hrsp_eq hwfa hfuim].
+have FE := it_compiler_front_endP ok_sp ok_fn.
+
+
+have [fs_sp [? hsp_scs hsp_eqinmem hsp_uincl hsp_ptr_eq]] :
+  exists fs_sp : @fstate extended_op _ ep_of_asm_e sip_of_asm_e,
+    [/\ fmem fs_sp = mi
+      , fscs fs_sp = fscs fs
+      , Forall3 (value_eq_or_in_mem mi) (get_wptrs up fn) (fvals fs) (fvals fs_sp)
+      , values_uincl (fvals fs_sp) (get_typed_reg_values xm (asm_fd_arg xfd))
+      & Forall3 (fun o v v' => isSome o -> v = v')
+                (get_wptrs up fn) (fvals fs_sp)
+                (get_typed_reg_values xm (asm_fd_arg xfd))
+    ].
+- have [hsize1 hsize2] := Forall3_size hfuim.
+  have hfuim_mi :
+    Forall3 (value_uincl_or_in_mem mi) (get_wptrs up fn) (fvals fs)
+      (get_typed_reg_values xm (asm_fd_arg xfd)).
+  + apply: (nth_Forall3 None (Vbool true) (Vbool true) hsize1 hsize2) => i hi.
+    have := Forall3_nth hfuim None (Vbool true) (Vbool true) hi.
+    case ok_writable: (nth None (get_wptrs up fn) i) => [writable|//].
+    move=> [pr [ok_pr hread]]; rewrite ok_pr.
+    exists pr; split; first by reflexivity.
+    move=> off w /[dup] /get_val_byte_bound hoff /hread ok_w.
+    move: (hwfa i); rewrite /wf_arg ok_writable ok_pr.
+    move=> [_ [[<-] hargp]].
+    rewrite -ok_w; apply (match_mem_read_incl_mem hmga.(ma_match_mem)).
+    apply hargp.(wap_valid).
+    by apply (between_byte hargp.(wap_no_overflow) (zbetween_refl _ _) hoff).
+  exists {| fscs := fscs fs; fmem := mi
+          ; fvals := map3 (fun o v v' => if o is Some _ then v' else v)
+                          (get_wptrs up fn) (fvals fs)
+                          (get_typed_reg_values xm (asm_fd_arg xfd)) |}.
+  split => /=.
+  + reflexivity.
+  + reflexivity.
+  + elim: hfuim_mi => /=.
+    - by constructor.
+    - move=> wptr v v' wptrs' vs argt' h _ ih.
+      constructor; last exact: ih.
+      by case: wptr h.
+  + elim: hfuim_mi => /=.
+    - by constructor.
+    - move=> wptr v v' wptrs' vs argt' h _ ih.
+      constructor; last exact: ih.
+      case: wptr h => [writable h | h] /=.
+      * exact: value_uincl_refl.
+      * exact: h.
+  + elim: hfuim_mi => /=.
+    - by constructor.
+    - move=> wptr v v' wptrs' vs argt' _ _ ih.
+      constructor; last exact: ih.
+      by case: wptr.
+
+subst mi.
+have/(FE _ tt) h_fe : front_end_pre up sp (asm_rip xm) fn fn fs fs_sp.
+- split.
+  - reflexivity.
+
+  - apply: [elaborate enough_stack_space_alloc_ok ok_xp ok_fn hmga.(ma_stack_range)].
+    by rewrite -(ss_top_stack hmga.(ma_stack_stable)).
+
+  - rewrite /wf_args_s /size_glob.
+    rewrite -(compiler_back_end_to_asm_meta ok_xp).
+    rewrite /get_align_args get_sfd /= align_args_eq.
+    move=> i; move: (hwfa i); rewrite /wf_args_x /get_asm_align_args get_xfd /= /wf_arg.
+    case hptr: (nth None (get_wptrs up fn) i) => [writable|//].
+    move=> [p [hargt_p hargptr]].
+    have hi := nth_not_default hptr ltac:(discriminate).
+    have hfssp_i : nth (Vbool true) (fvals fs_sp) i =
+                   nth (Vbool true) (get_typed_reg_values xm (asm_fd_arg xfd)) i.
+    + have := Forall3_nth hsp_ptr_eq None (Vbool true) (Vbool true) hi.
+      by rewrite hptr /= => /(_ isT).
+    exists p; split; first by rewrite hfssp_i.
+    case: hargptr => halign hover hvalid hfresh hwng hdisj.
+    split => //.
+    move=> hw j vaj pj neq_ij hsome_j hvaj hfssp_j.
+    move: hsome_j; case hptr_j: (nth None (get_wptrs up fn) j) => [writablej|//] _.
+    have hj := nth_not_default hptr_j ltac:(discriminate).
+    have hfssp_j_eq : nth (Vbool true) (fvals fs_sp) j =
+                      nth (Vbool true) (get_typed_reg_values xm (asm_fd_arg xfd)) j.
+    + have := Forall3_nth hsp_ptr_eq None (Vbool true) (Vbool true) hj.
+      by rewrite hptr_j /= => /(_ isT).
+    apply: (hdisj hw _ _ _ neq_ij _ hvaj _).
+    + by rewrite hptr_j.
+    + by rewrite -hfssp_j_eq; exact: hfssp_j.
+  - exact: hsp_eqinmem. (* Forall3 (value_eq_or_in_mem (fmem fs_sp)) ... *)
+  - have := hmga.(ma_extend_mem).
+    by rewrite (compiler_back_end_to_asm_meta ok_xp).
+  by rewrite hsp_scs. (* fscs fs = fscs fs_sp *)
+
+have [fs_sp' hsrc_sp _] := xrutt_Ret_target h_fe hsrc.
+have hbe : back_end_to_asm_pre (asm_rip xm) xfd fs_sp xm.
+- split.
+  - by rewrite -(ss_top_stack hmga.(ma_stack_stable)).
+  - reflexivity.
+  - exact: hsp_uincl.
+  - exact hmga.(ma_match_mem).
+  - by rewrite hsp_scs hscs_eq.
+  rewrite /allocatable_stack.
+  have hrange := hmga.(ma_stack_range).
+  have hstk /= := hesp xfd get_xfd.
+  rewrite (ss_top_stack hmga.(ma_stack_stable)) in hstk.
+  split; first by apply: hstk.1.
+  apply: Z.le_trans; first exact: hstk.2.
+  apply Z.sub_le_mono_l; exact: hrange.
+exact: (it_compiler_back_end_to_asm_ra ok_xp ok_fn hszok hcrok get_xfd hbe hsrc_sp).
 Qed.
 
 End FULL.
