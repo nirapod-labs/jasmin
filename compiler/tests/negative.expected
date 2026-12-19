@@ -1,3 +1,14 @@
+fail/annotation/armv8a/dit_bad_value.jazz:
+
+"fail/annotation/armv8a/dit_bad_value.jazz", line 1 (6-11): attribute for “dit” should be one of “yes”, “no”
+default is “yes”
+
+fail/annotation/armv8a/dit_not_export.jazz:
+
+"fail/annotation/armv8a/dit_not_export.jazz", line 1 (0) to line 5 (1):
+unexpected annotation in function f:
+dit only applies to export functions
+
 fail/annotation/x86-64/calldepth.jazz:
 
 "fail/annotation/x86-64/calldepth.jazz", line 3 (0) to line 8 (1):
@@ -772,6 +783,200 @@ Allowed args are:
     mem: [base + imm], imm a multiple of 2 in [0, 8190] or in [-256, 255]
          [base + s * index], s in {1, 2}
 
+fail/asmgen/armv8a/vdupe_index_range.jazz:
+
+"fail/asmgen/armv8a/vdupe_index_range.jazz", line 6 (4-26):
+compilation error in function vdupe_index_range:
+asmgen: instruction VDUPE_8u16 is given an unencodable immediate as an argument:
+  v0, v0, (8u) 8
+Allowed args are:
+  xreg, xreg, imm 8
+    imm 8: [0, 7]
+
+fail/asmgen/armv8a/vext_index_range.jazz:
+
+"fail/asmgen/armv8a/vext_index_range.jazz", line 7 (4-24):
+compilation error in function vext_index_range:
+asmgen: instruction VEXT is given an unencodable immediate as an argument:
+  v0, v0, v1, (8u) 16
+Allowed args are:
+  xreg, xreg, xreg, imm 8
+    imm 8: [0, 15]
+
+fail/asmgen/armv8a/vins_index_range.jazz:
+
+"fail/asmgen/armv8a/vins_index_range.jazz", line 8 (4-28):
+compilation error in function vins_index_range:
+asmgen: instruction VINS_4u32 is given an unencodable immediate as an argument:
+  v0, x1, (8u) 4
+Allowed args are:
+  xreg, reg, imm 8
+    imm 8: [0, 3]
+
+fail/asmgen/armv8a/vinse_index_range.jazz:
+
+"fail/asmgen/armv8a/vinse_index_range.jazz", line 8 (4-33):
+compilation error in function vinse_index_range:
+asmgen: instruction VINSE_16u8 is given an unencodable immediate as an argument:
+  v0, v1, (8u) 0, (8u) 16
+Allowed args are:
+  xreg, xreg, imm 8, imm 8
+    imm 8: [0, 15]
+    imm 8: [0, 15]
+
+fail/asmgen/armv8a/vldr_index_scale16.jazz:
+
+"fail/asmgen/armv8a/vldr_index_scale16.jazz", line 9 (4-13):
+compilation error in function vldr_index_scale16:
+asmgen: Invalid address:  sp +64u ((64u) 16 *64u x1 +64u (64u) 0)
+        Invalid scale: 16 (should be 1, 2, 4, or 8)
+
+fail/asmgen/armv8a/vldr_offset_neg257.jazz:
+
+"fail/asmgen/armv8a/vldr_offset_neg257.jazz", line 5 (4-24):
+compilation error in function vldr_offset_neg257:
+asmgen: instruction VLDR is given an unencodable address as an argument:
+  v0, [:u128 x0 -64u (64u) 257]
+Allowed args are:
+  xreg, mem
+    mem: [base + imm], imm a multiple of 16 in [0, 65520] or in [-256, 255]
+         [base + index]
+
+fail/asmgen/armv8a/vldr_offset_range.jazz:
+
+"fail/asmgen/armv8a/vldr_offset_range.jazz", line 5 (4-26):
+compilation error in function vldr_offset_range:
+asmgen: instruction VLDR is given an unencodable address as an argument:
+  v0, [:u128 x0 +64u (64u) 65536]
+Allowed args are:
+  xreg, mem
+    mem: [base + imm], imm a multiple of 16 in [0, 65520] or in [-256, 255]
+         [base + index]
+
+fail/asmgen/armv8a/vldr_offset_unaligned.jazz:
+
+"fail/asmgen/armv8a/vldr_offset_unaligned.jazz", line 5 (4-24):
+compilation error in function vldr_offset_unaligned:
+asmgen: instruction VLDR is given an unencodable address as an argument:
+  v0, [:u128 x0 +64u (64u) 264]
+Allowed args are:
+  xreg, mem
+    mem: [base + imm], imm a multiple of 16 in [0, 65520] or in [-256, 255]
+         [base + index]
+
+fail/asmgen/armv8a/vldr_scaled_index4.jazz:
+
+"fail/asmgen/armv8a/vldr_scaled_index4.jazz", line 5 (4-26):
+compilation error in function vldr_scaled_index4:
+asmgen: instruction VLDR is given an unencodable address as an argument:
+  v0, [:u128 x0 +64u (64u) 4 *64u x1]
+Allowed args are:
+  xreg, mem
+    mem: [base + imm], imm a multiple of 16 in [0, 65520] or in [-256, 255]
+         [base + index]
+
+fail/asmgen/armv8a/vmovi_nonzero.jazz:
+
+"fail/asmgen/armv8a/vmovi_nonzero.jazz", line 5 (4-18):
+compilation error in function vmovi_nonzero:
+asmgen: instruction VMOVI is given an unencodable immediate as an argument:
+  v0, (64u) 1
+Allowed args are:
+  xreg, imm 64
+    imm 64: (0 only)
+
+fail/asmgen/armv8a/vshl_amount_range.jazz:
+
+"fail/asmgen/armv8a/vshl_amount_range.jazz", line 6 (4-26):
+compilation error in function vshl_amount_range:
+asmgen: instruction VSHL_4u32 is given an unencodable immediate as an argument:
+  v0, v0, (8u) 32
+Allowed args are:
+  xreg, xreg, imm 8
+    imm 8: [0, 31]
+
+fail/asmgen/armv8a/vsli_amount_range.jazz:
+
+"fail/asmgen/armv8a/vsli_amount_range.jazz", line 7 (4-29):
+compilation error in function vsli_amount_range:
+asmgen: instruction VSLI_2u64 is given an unencodable immediate as an argument:
+  v0, v1, (8u) 64
+Allowed args are:
+  xreg, xreg, imm 8
+    imm 8: [0, 63]
+
+fail/asmgen/armv8a/vsri_amount_zero.jazz:
+
+"fail/asmgen/armv8a/vsri_amount_zero.jazz", line 7 (4-28):
+compilation error in function vsri_amount_zero:
+asmgen: instruction VSRI_4u32 is given an unencodable immediate as an argument:
+  v0, v1, (8u) 0
+Allowed args are:
+  xreg, xreg, imm 8
+    imm 8: [1, 32]
+
+fail/asmgen/armv8a/vsshr_amount_range.jazz:
+
+"fail/asmgen/armv8a/vsshr_amount_range.jazz", line 6 (4-27):
+compilation error in function vsshr_amount_range:
+asmgen: instruction VSSHR_4u32 is given an unencodable immediate as an argument:
+  v0, v0, (8u) 33
+Allowed args are:
+  xreg, xreg, imm 8
+    imm 8: [1, 32]
+
+fail/asmgen/armv8a/vstr_scaled_index.jazz:
+
+"fail/asmgen/armv8a/vstr_scaled_index.jazz", line 6 (4-26):
+compilation error in function vstr_scaled_index:
+asmgen: instruction VSTR is given an unencodable address as an argument:
+  v0, [:u128 x0 +64u (64u) 8 *64u x1]
+Allowed args are:
+  xreg, mem
+    mem: [base + imm], imm a multiple of 16 in [0, 65520] or in [-256, 255]
+         [base + index]
+
+fail/asmgen/armv8a/vstr_scaled_index2.jazz:
+
+"fail/asmgen/armv8a/vstr_scaled_index2.jazz", line 6 (4-26):
+compilation error in function vstr_scaled_index2:
+asmgen: instruction VSTR is given an unencodable address as an argument:
+  v0, [:u128 x0 +64u (64u) 2 *64u x1]
+Allowed args are:
+  xreg, mem
+    mem: [base + imm], imm a multiple of 16 in [0, 65520] or in [-256, 255]
+         [base + index]
+
+fail/asmgen/armv8a/vumov_index_range.jazz:
+
+"fail/asmgen/armv8a/vumov_index_range.jazz", line 7 (4-26):
+compilation error in function vumov_index_range:
+asmgen: instruction VUMOV_2u64 is given an unencodable immediate as an argument:
+  x0, v0, (8u) 2
+Allowed args are:
+  reg, xreg, imm 8
+    imm 8: [0, 1]
+
+fail/asmgen/armv8a/vushr_amount_zero.jazz:
+
+"fail/asmgen/armv8a/vushr_amount_zero.jazz", line 6 (4-26):
+compilation error in function vushr_amount_zero:
+asmgen: instruction VUSHR_2u64 is given an unencodable immediate as an argument:
+  v0, v0, (8u) 0
+Allowed args are:
+  xreg, xreg, imm 8
+    imm 8: [1, 64]
+
+fail/asmgen/armv8a/xar_rotation_range.jazz:
+
+"fail/asmgen/armv8a/xar_rotation_range.jazz", line 7 (4-23):
+compilation error in function xar_rotation_range:
+asmgen: instruction XAR is given an unencodable immediate as an argument:
+  v0, v0, v1, (8u) 64
+Allowed args are:
+  xreg, xreg, xreg, imm 8
+    imm 8: [0, 63]
+
 fail/asmgen/risc-v/lw_offset_range.jazz:
 
 "fail/asmgen/risc-v/lw_offset_range.jazz", line 5 (4-24):
@@ -791,193 +996,6 @@ asmgen: instruction STORE_32 is given an unencodable address as an argument:
 Allowed args are:
   reg, mem
     mem: [base + imm], imm in [-2048, 2047]
-
-fail/asmgen/armv8a/vdupe_index_range.jazz:
-
-"fail/asmgen/armv8a/vdupe_index_range.jazz", line 6 (4-26):
-compilation error in function vdupe_index_range:
-asmgen: instruction VDUPE_8u16 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [0, 7]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [0, 7]]]
-
-fail/asmgen/armv8a/vext_index_range.jazz:
-
-"fail/asmgen/armv8a/vext_index_range.jazz", line 7 (4-24):
-compilation error in function vext_index_range:
-asmgen: instruction VEXT is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [xreg]; [imm 8 [0, 15]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [xreg]; [imm 8 [0, 15]]]
-
-fail/asmgen/armv8a/vins_index_range.jazz:
-
-"fail/asmgen/armv8a/vins_index_range.jazz", line 8 (4-28):
-compilation error in function vins_index_range:
-asmgen: instruction VINS_4u32 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [reg]; [imm 8 [0, 3]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [reg]; [imm 8 [0, 3]]]
-
-fail/asmgen/armv8a/vinse_index_range.jazz:
-
-"fail/asmgen/armv8a/vinse_index_range.jazz", line 8 (4-33):
-compilation error in function vinse_index_range:
-asmgen: instruction VINSE_16u8 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [0, 15]]; [imm 8 [0, 15]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [0, 15]]; [imm 8 [0, 15]]]
-
-fail/asmgen/armv8a/vldr_index_scale16.jazz:
-
-"fail/asmgen/armv8a/vldr_index_scale16.jazz", line 9 (4-13):
-compilation error in function vldr_index_scale16:
-asmgen: Invalid address:  sp +64u ((64u) 16 *64u x1 +64u (64u) 0)
-        Invalid scale: 16 (should be 1, 2, 4, or 8)
-
-fail/asmgen/armv8a/vldr_offset_neg257.jazz:
-
-"fail/asmgen/armv8a/vldr_offset_neg257.jazz", line 5 (4-24):
-compilation error in function vldr_offset_neg257:
-asmgen: instruction VLDR is given at least one too large immediate or unencodable address as an argument.
-Allowed args compatible with the input (except on immediate sizes and address shapes) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-
-fail/asmgen/armv8a/vldr_offset_range.jazz:
-
-"fail/asmgen/armv8a/vldr_offset_range.jazz", line 5 (4-26):
-compilation error in function vldr_offset_range:
-asmgen: instruction VLDR is given at least one too large immediate or unencodable address as an argument.
-Allowed args compatible with the input (except on immediate sizes and address shapes) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-
-fail/asmgen/armv8a/vldr_offset_unaligned.jazz:
-
-"fail/asmgen/armv8a/vldr_offset_unaligned.jazz", line 5 (4-24):
-compilation error in function vldr_offset_unaligned:
-asmgen: instruction VLDR is given at least one too large immediate or unencodable address as an argument.
-Allowed args compatible with the input (except on immediate sizes and address shapes) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-
-fail/asmgen/armv8a/vldr_scaled_index4.jazz:
-
-"fail/asmgen/armv8a/vldr_scaled_index4.jazz", line 5 (4-26):
-compilation error in function vldr_scaled_index4:
-asmgen: instruction VLDR is given at least one too large immediate or unencodable address as an argument.
-Allowed args compatible with the input (except on immediate sizes and address shapes) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-
-fail/asmgen/armv8a/vmovi_nonzero.jazz:
-
-"fail/asmgen/armv8a/vmovi_nonzero.jazz", line 5 (4-18):
-compilation error in function vmovi_nonzero:
-asmgen: instruction VMOVI is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [imm 64 (0 only)]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [imm 64 (0 only)]]
-
-fail/asmgen/armv8a/vshl_amount_range.jazz:
-
-"fail/asmgen/armv8a/vshl_amount_range.jazz", line 6 (4-26):
-compilation error in function vshl_amount_range:
-asmgen: instruction VSHL_4u32 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [0, 31]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [0, 31]]]
-
-fail/asmgen/armv8a/vsli_amount_range.jazz:
-
-"fail/asmgen/armv8a/vsli_amount_range.jazz", line 7 (4-29):
-compilation error in function vsli_amount_range:
-asmgen: instruction VSLI_2u64 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [0, 63]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [0, 63]]]
-
-fail/asmgen/armv8a/vsri_amount_zero.jazz:
-
-"fail/asmgen/armv8a/vsri_amount_zero.jazz", line 7 (4-28):
-compilation error in function vsri_amount_zero:
-asmgen: instruction VSRI_4u32 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [1, 32]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [1, 32]]]
-
-fail/asmgen/armv8a/vsshr_amount_range.jazz:
-
-"fail/asmgen/armv8a/vsshr_amount_range.jazz", line 6 (4-27):
-compilation error in function vsshr_amount_range:
-asmgen: instruction VSSHR_4u32 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [1, 32]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [1, 32]]]
-
-fail/asmgen/armv8a/vstr_scaled_index.jazz:
-
-"fail/asmgen/armv8a/vstr_scaled_index.jazz", line 6 (4-26):
-compilation error in function vstr_scaled_index:
-asmgen: instruction VSTR is given at least one too large immediate or unencodable address as an argument.
-Allowed args compatible with the input (except on immediate sizes and address shapes) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-
-fail/asmgen/armv8a/vstr_scaled_index2.jazz:
-
-"fail/asmgen/armv8a/vstr_scaled_index2.jazz", line 6 (4-26):
-compilation error in function vstr_scaled_index2:
-asmgen: instruction VSTR is given at least one too large immediate or unencodable address as an argument.
-Allowed args compatible with the input (except on immediate sizes and address shapes) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [mem (glob not allowed) [Xn|SP, #imm] with imm in [-256, 255] or a multiple of 16 in [0, 65520], or [Xn|SP, Xm]]]
-
-fail/asmgen/armv8a/vumov_index_range.jazz:
-
-"fail/asmgen/armv8a/vumov_index_range.jazz", line 7 (4-26):
-compilation error in function vumov_index_range:
-asmgen: instruction VUMOV_2u64 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[reg]; [xreg]; [imm 8 [0, 1]]]
-All allowed args (regardless of the input) are:
-  [[reg]; [xreg]; [imm 8 [0, 1]]]
-
-fail/asmgen/armv8a/vushr_amount_zero.jazz:
-
-"fail/asmgen/armv8a/vushr_amount_zero.jazz", line 6 (4-26):
-compilation error in function vushr_amount_zero:
-asmgen: instruction VUSHR_2u64 is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [imm 8 [1, 64]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [imm 8 [1, 64]]]
-
-fail/asmgen/armv8a/xar_rotation_range.jazz:
-
-"fail/asmgen/armv8a/xar_rotation_range.jazz", line 7 (4-23):
-compilation error in function xar_rotation_range:
-asmgen: instruction XAR is given at least one too large immediate as an argument.
-Allowed args compatible with the input (except on immediate sizes) are:
-  [[xreg]; [xreg]; [xreg]; [imm 8 [0, 63]]]
-All allowed args (regardless of the input) are:
-  [[xreg]; [xreg]; [xreg]; [imm 8 [0, 63]]]
 
 fail/asmgen/x86-64/incompatible_args.jazz:
 
@@ -1119,6 +1137,16 @@ fail/common/bug_1126.jazz:
 "fail/common/bug_1126.jazz", line 3 (2-30):
 compilation error in function entry:
 linearization: The argument
+(32u) [:u8 r0 +32u (32u) 0]
+of this instruction cannot be expressed in the target architecture.
+The usual cause is a memory access (for instance to a stack variable, a global or an array element) inside a larger expression:
+load it into a register variable first.
+
+fail/common/bug_1126.jazz:
+
+"fail/common/bug_1126.jazz", line 3 (2-30):
+compilation error in function entry:
+linearization: The argument
 (32u) [:u8 x0 +64u (64u) 0]
 of this instruction cannot be expressed in the target architecture.
 The usual cause is a memory access (for instance to a stack variable, a global or an array element) inside a larger expression:
@@ -1169,6 +1197,16 @@ fail/common/bug_1126_condition.jazz:
 "fail/common/bug_1126_condition.jazz", line 3 (2-60):
 compilation error in function entry:
 linearization: The condition
+[:u32 r0 +32u (32u) 0] ==32u r1 || [:u32 r0 +32u (32u) 4] <s r1
+of this instruction cannot be expressed in the target architecture.
+The usual cause is a memory access (for instance to a stack variable, a global or an array element) inside a larger expression:
+load it into a register variable first.
+
+fail/common/bug_1126_condition.jazz:
+
+"fail/common/bug_1126_condition.jazz", line 3 (2-60):
+compilation error in function entry:
+linearization: The condition
 [:u32 x0 +64u (64u) 0] ==32u x1 || [:u32 x0 +64u (64u) 4] <s x1
 of this instruction cannot be expressed in the target architecture.
 The usual cause is a memory access (for instance to a stack variable, a global or an array element) inside a larger expression:
@@ -1190,6 +1228,16 @@ fail/common/bug_1126_store.jazz:
 compilation error in function entry:
 linearization: The destination
 [:u32 RDI +64u ((64u) 4 *64u (64u) (uint) [:u32 RDI +64u (64u) 0] +64u (64u) 0)]
+of this instruction cannot be expressed in the target architecture.
+The usual cause is a memory access (for instance to a stack variable, a global or an array element) inside a larger expression:
+load it into a register variable first.
+
+fail/common/bug_1126_store.jazz:
+
+"fail/common/bug_1126_store.jazz", line 2 (2-21):
+compilation error in function entry:
+linearization: The destination
+[:u32 r0 +32u ((32u) 4 *32u [:u32 r0 +32u (32u) 0] +32u (32u) 0)]
 of this instruction cannot be expressed in the target architecture.
 The usual cause is a memory access (for instance to a stack variable, a global or an array element) inside a larger expression:
 load it into a register variable first.
@@ -2777,9 +2825,9 @@ Allowed args are:
   reg, (reg | mem)
 
 Statistics:
-	Annots:      7
+	Annots:      8
 	Pretyping:  88
 	Parsing:     8
 	Typing:      0
 	Asm print:   1
-	Compile:   276
+	Compile:   313

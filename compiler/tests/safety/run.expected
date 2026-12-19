@@ -7,11 +7,19 @@ Analyzing function main
   
 Memory ranges:
   mem_a: [0; 0]
+  mem_a.0: [0; 0]
+  mem_a.1: [0; 0]
+  mem_a.2: [0; 0]
+  mem_a.3: [0; 0]
   mem_i: [0; 0]
   
 * Rel:
-{inv_i ≤ 4294967295, inv_i ≥ 0, mem_a = 0, mem_i = 0}
+{g_a_0 = 16, inv_i ≤ 4294967295, inv_i ≥ 0, mem_a = 0, mem_a.0 = 0, mem_a.1 = 0, mem_a.2 = 0, mem_a.3 = 0, mem_i = 0}
 mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
+mem_a.1 ∊ [0; 0]
+mem_a.2 ∊ [0; 0]
+mem_a.3 ∊ [0; 0]
 mem_i ∊ [0; 0]
 
 
@@ -29,7 +37,7 @@ Memory ranges:
   mem_pt: [0; 5]
   
 * Rel:
-{mem_pt ≥ 0, inv_pt ≥ 0, mem_pt ≤ 5, inv_pt ≤ 4294967295}
+{inv_pt ≤ 4294967295, inv_pt ≥ 0, mem_pt ≤ 5, mem_pt ≥ 0}
 mem_pt ∊ [0; 5]
 
 * Alignment: pt 32; 
@@ -47,7 +55,7 @@ Memory ranges:
   mem_pt: [0; 60]
   
 * Rel:
-{mem_pt ≤ 60, inv_pt ≤ 4294967295, inv_pt ≥ 0, mem_pt ≥ 0}
+{inv_pt ≤ 4294967295, inv_pt ≥ 0, mem_pt ≤ 60, mem_pt ≥ 0}
 mem_pt ∊ [0; 60]
 
 
@@ -72,6 +80,175 @@ mem_in ∊ [0; 4294967295]
 
 Program is not safe!
 
+File fail/armv8a/array-export.jazz (on arch armv8a):
+Analyzing function main
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/array-export.jazz", line 4 (2-11): in_bound: a[i] (length 32 U8)
+  
+Memory ranges:
+  mem_a: [0; 0]
+  mem_a.0: [0; 0]
+  mem_a.1: [0; 0]
+  mem_a.2: [0; 0]
+  mem_a.3: [0; 0]
+  mem_i: [0; 0]
+  
+* Rel:
+{g_a_0 = 32, inv_i ≤ 18446744073709551615, inv_i ≥ 0, mem_a = 0, mem_a.0 = 0, mem_a.1 = 0, mem_a.2 = 0, mem_a.3 = 0, mem_i = 0}
+mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
+mem_a.1 ∊ [0; 0]
+mem_a.2 ∊ [0; 0]
+mem_a.3 ∊ [0; 0]
+mem_i ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/armv8a/bad_align.jazz (on arch armv8a):
+Analyzing function main
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/bad_align.jazz", line 6 (2-30): aligned pointer pt +64u (64u) 1 u64
+  
+Memory ranges:
+  mem_pt: [0; 9]
+  
+* Rel:
+{inv_pt ≤ 18446744073709551615, inv_pt ≥ 0, mem_pt ≤ 9, mem_pt ≥ 0}
+mem_pt ∊ [0; 9]
+
+* Alignment: pt 64; 
+
+Program is not safe!
+
+File fail/armv8a/intrinsic-unbounded.jazz (on arch armv8a):
+Analyzing function unbounded
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/intrinsic-unbounded.jazz", line 10 (2-11): in_bound: t[i] (length 32 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_t_0 = 32, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/armv8a/ldp-uninit.jazz (on arch armv8a):
+Analyzing function ldp_uninit
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/ldp-uninit.jazz", line 7 (2-28): is_init s.[:u128 16]
+  
+* Rel:
+{g_s_0 = 24}
+
+
+
+Program is not safe!
+
+File fail/armv8a/protect_loop_oob.jazz (on arch armv8a):
+Analyzing function protect_loop_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/protect_loop_oob.jazz", line 18 (4-13): in_bound: a[i] (length 16 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_a_0 = 16, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/armv8a/protect_oob.jazz (on arch armv8a):
+Analyzing function protect_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/protect_oob.jazz", line 13 (2-11): is_init a[i]
+  "fail/armv8a/protect_oob.jazz", line 13 (2-11): in_bound: a[i] (length 16 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_a_0 = 16, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/armv8a/protect_ptr_uninit.jazz (on arch armv8a):
+Analyzing function protect_ptr_uninit
+
+
+*** Possible Safety Violation(s):
+  "fail/armv8a/protect_ptr_uninit.jazz", line 15 (2-11): is_init p[0]
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_p_0 = 0, g_q_0 = 0, g_s_0 = 16, g_t_0 = 0, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/armv8a/range_space.jazz (on arch armv8a):
+Analyzing function range_space
+
+
+*** Possible Safety Violation(s):
+  range_space return: bounded memory range of in
+  
+Memory ranges:
+  mem_in: [0; 18446744073709551630]
+  
+* Rel:
+{inv_in ≤ 18446744073709551615, inv_in ≥ 0, mem_in ≤ 18446744073709551630, mem_in ≥ 0}
+mem_in ∊ [0; 18446744073709551630]
+
+
+
+Program is not safe!
+
+File fail/armv8a/range_whole.jazz (on arch armv8a):
+Analyzing function range_whole
+
+
+*** Possible Safety Violation(s):
+  range_whole return: bounded memory range of in
+  
+Memory ranges:
+  mem_in: [0; 18446744073709551616]
+  
+* Rel:
+{inv_in ≤ 18446744073709551615, inv_in ≥ 0, mem_in ≤ 18446744073709551616, mem_in ≥ 0}
+mem_in ∊ [0; 18446744073709551616]
+
+
+
+Program is not safe!
+
 File fail/common/array-len3.jazz (on arch x86-64):
 Analyzing function array
 
@@ -80,7 +257,7 @@ Analyzing function array
   "fail/common/array-len3.jazz", line 37 (4-15): is_init blk[i]
   
 * Rel:
-⊤
+{g_blk_0 = 28}
 
 
 
@@ -94,7 +271,7 @@ Analyzing function array
   "fail/common/array-len3.jazz", line 37 (4-15): is_init blk[i]
   
 * Rel:
-⊤
+{g_blk_0 = 28}
 
 
 
@@ -108,7 +285,7 @@ Analyzing function array
   "fail/common/array-len3.jazz", line 37 (4-15): is_init blk[i]
   
 * Rel:
-⊤
+{g_blk_0 = 28}
 
 
 
@@ -122,7 +299,21 @@ Analyzing function array
   "fail/common/array-len3.jazz", line 37 (4-15): is_init blk[i]
   
 * Rel:
-⊤
+{g_blk_0 = 28}
+
+
+
+Program is not safe!
+
+File fail/common/array-len3.jazz (on arch armv8a):
+Analyzing function array
+
+
+*** Possible Safety Violation(s):
+  "fail/common/array-len3.jazz", line 37 (4-15): is_init blk[i]
+  
+* Rel:
+{g_blk_0 = 28}
 
 
 
@@ -136,7 +327,7 @@ Analyzing function array
   "fail/common/array-len3.jazz", line 37 (4-15): is_init blk[i]
   
 * Rel:
-⊤
+{g_blk_0 = 28}
 
 
 
@@ -150,7 +341,7 @@ Analyzing function bad_read
   "fail/common/array_init.jazz", line 8 (2-11): is_init t[0]
   
 * Rel:
-⊤
+{g_t_0 = 0}
 
 
 
@@ -164,7 +355,7 @@ Analyzing function bad_read
   "fail/common/array_init.jazz", line 8 (2-11): is_init t[0]
   
 * Rel:
-⊤
+{g_t_0 = 0}
 
 
 
@@ -178,7 +369,7 @@ Analyzing function bad_read
   "fail/common/array_init.jazz", line 8 (2-11): is_init t[0]
   
 * Rel:
-⊤
+{g_t_0 = 0}
 
 
 
@@ -192,7 +383,21 @@ Analyzing function bad_read
   "fail/common/array_init.jazz", line 8 (2-11): is_init t[0]
   
 * Rel:
-⊤
+{g_t_0 = 0}
+
+
+
+Program is not safe!
+
+File fail/common/array_init.jazz (on arch armv8a):
+Analyzing function bad_read
+
+
+*** Possible Safety Violation(s):
+  "fail/common/array_init.jazz", line 8 (2-11): is_init t[0]
+  
+* Rel:
+{g_t_0 = 0}
 
 
 
@@ -206,7 +411,7 @@ Analyzing function bad_read
   "fail/common/array_init.jazz", line 8 (2-11): is_init t[0]
   
 * Rel:
-⊤
+{g_t_0 = 0}
 
 
 
@@ -220,13 +425,13 @@ Analyzing function call_index
   "fail/common/call_index.jazz", line 20 (2-19): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
 
 
 
 Program is not safe!
 
-File fail/common/call_index.jazz (on arch arm-m4):
+File fail/common/call_index.jazz (on arch cortex-m3):
 Analyzing function call_index
 
 
@@ -234,7 +439,35 @@ Analyzing function call_index
   "fail/common/call_index.jazz", line 20 (2-19): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
+
+
+
+Program is not safe!
+
+File fail/common/call_index.jazz (on arch cortex-m4):
+Analyzing function call_index
+
+
+*** Possible Safety Violation(s):
+  "fail/common/call_index.jazz", line 20 (2-19): in_bound: t[x] (length 16 U8)
+  
+* Rel:
+{g_t_0 = 16}
+
+
+
+Program is not safe!
+
+File fail/common/call_index.jazz (on arch armv8.1m):
+Analyzing function call_index
+
+
+*** Possible Safety Violation(s):
+  "fail/common/call_index.jazz", line 20 (2-19): in_bound: t[x] (length 16 U8)
+  
+* Rel:
+{g_t_0 = 16}
 
 
 
@@ -248,7 +481,7 @@ Analyzing function call_index
   "fail/common/call_index.jazz", line 20 (2-19): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
 
 
 
@@ -262,7 +495,7 @@ Analyzing function call_index
   "fail/common/call_index.jazz", line 20 (2-19): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
 
 
 
@@ -279,14 +512,14 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_x_0 = 4, g_x_4 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/copy_overlap.jazz (on arch arm-m4):
+File fail/common/copy_overlap.jazz (on arch cortex-m3):
 Analyzing function copy_overlap
 
 
@@ -297,7 +530,43 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_x_0 = 4, g_x_4 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+mem_v ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/copy_overlap.jazz (on arch cortex-m4):
+Analyzing function copy_overlap
+
+
+*** Possible Safety Violation(s):
+  "fail/common/copy_overlap.jazz", line 13 (2-16): is_init x[8]
+  
+Memory ranges:
+  mem_v: [0; 0]
+  
+* Rel:
+{g_x_0 = 4, g_x_4 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+mem_v ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/copy_overlap.jazz (on arch armv8.1m):
+Analyzing function copy_overlap
+
+
+*** Possible Safety Violation(s):
+  "fail/common/copy_overlap.jazz", line 13 (2-16): is_init x[8]
+  
+Memory ranges:
+  mem_v: [0; 0]
+  
+* Rel:
+{g_x_0 = 4, g_x_4 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
@@ -315,7 +584,7 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_x_0 = 4, g_x_4 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
@@ -333,7 +602,7 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_x_0 = 4, g_x_4 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
@@ -351,14 +620,14 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 0, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/div_index_neg.jazz (on arch arm-m4):
+File fail/common/div_index_neg.jazz (on arch cortex-m3):
 Analyzing function div_index_neg
 
 
@@ -369,7 +638,43 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 0, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+mem_a ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/div_index_neg.jazz (on arch cortex-m4):
+Analyzing function div_index_neg
+
+
+*** Possible Safety Violation(s):
+  "fail/common/div_index_neg.jazz", line 13 (4-27): is_init m[(t - 1) / 2 + 1]
+  
+Memory ranges:
+  mem_a: [0; 0]
+  
+* Rel:
+{g_m_0 = 0, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+mem_a ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/div_index_neg.jazz (on arch armv8.1m):
+Analyzing function div_index_neg
+
+
+*** Possible Safety Violation(s):
+  "fail/common/div_index_neg.jazz", line 13 (4-27): is_init m[(t - 1) / 2 + 1]
+  
+Memory ranges:
+  mem_a: [0; 0]
+  
+* Rel:
+{g_m_0 = 0, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -387,7 +692,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 0, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -405,7 +710,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 0, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -423,14 +728,14 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/div_range_neg.jazz (on arch arm-m4):
+File fail/common/div_range_neg.jazz (on arch cortex-m3):
 Analyzing function div_range_neg
 
 
@@ -441,7 +746,43 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+mem_w ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/div_range_neg.jazz (on arch cortex-m4):
+Analyzing function div_range_neg
+
+
+*** Possible Safety Violation(s):
+  "fail/common/div_range_neg.jazz", line 13 (4-30): in_bound: m[((uint) w - 1) / 2] (length 8 U8)
+  
+Memory ranges:
+  mem_w: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+mem_w ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/div_range_neg.jazz (on arch armv8.1m):
+Analyzing function div_range_neg
+
+
+*** Possible Safety Violation(s):
+  "fail/common/div_range_neg.jazz", line 13 (4-30): in_bound: m[((uint) w - 1) / 2] (length 8 U8)
+  
+Memory ranges:
+  mem_w: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
@@ -459,7 +800,7 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
@@ -477,7 +818,7 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
@@ -556,6 +897,24 @@ mem_b ∊ [0; 0]
 
 Program is not safe!
 
+File fail/common/fail_land.jazz (on arch armv8a):
+Analyzing function BS2POLVECq
+
+
+*** Possible Safety Violation(s):
+  "fail/common/fail_land.jazz", line 11 (25-51): termination
+  
+Memory ranges:
+  mem_b: [0; 0]
+  
+* Rel:
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
+mem_b ∊ [0; 0]
+
+
+
+Program is not safe!
+
 File fail/common/fail_land.jazz (on arch riscv):
 Analyzing function BS2POLVECq
 
@@ -585,7 +944,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_b ≥ 0, inv_b ≤ 4294967295, mem_b = 0}
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
 mem_b ∊ [0; 0]
 
 
@@ -603,7 +962,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_b ≥ 0, inv_b ≤ 4294967295, mem_b = 0}
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
 mem_b ∊ [0; 0]
 
 
@@ -621,7 +980,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_b ≥ 0, inv_b ≤ 4294967295, mem_b = 0}
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
 mem_b ∊ [0; 0]
 
 
@@ -639,7 +998,25 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_b ≥ 0, inv_b ≤ 4294967295, mem_b = 0}
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
+mem_b ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/fail_land2.jazz (on arch armv8a):
+Analyzing function BS2POLVECq
+
+
+*** Possible Safety Violation(s):
+  "fail/common/fail_land2.jazz", line 10 (25-51): termination
+  
+Memory ranges:
+  mem_b: [0; 0]
+  
+* Rel:
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
 mem_b ∊ [0; 0]
 
 
@@ -657,7 +1034,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_b ≥ 0, inv_b ≤ 4294967295, mem_b = 0}
+{inv_b ≤ 4294967295, inv_b ≥ 0, mem_b = 0}
 mem_b ∊ [0; 0]
 
 
@@ -675,7 +1052,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_x = 0}
+{inv_x ≤ 4294967295, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -693,7 +1070,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_x = 0}
+{inv_x ≤ 4294967295, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -711,7 +1088,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_x = 0}
+{inv_x ≤ 4294967295, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -729,7 +1106,25 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_x = 0}
+{inv_x ≤ 4294967295, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/init-join.jazz (on arch armv8a):
+Analyzing function main
+
+
+*** Possible Safety Violation(s):
+  main return: is_init r
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{inv_x ≤ 4294967295, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -747,7 +1142,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_x = 0}
+{inv_x ≤ 4294967295, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -766,7 +1161,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_a = 0, mem_x = 0}
+{g_a_0 ≥ 0, g_p_0 ≤ 4, g_p_0 ≥ g_a_0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_a = 0, mem_x = 0}
 mem_a ∊ [0; 0]
 mem_x ∊ [0; 0]
 
@@ -783,11 +1178,13 @@ Analyzing function main
   
 Memory ranges:
   mem_a: [0; 0]
+  mem_a.0: [0; 0]
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_a = 0, mem_x = 0}
+{g_a_0 ≥ 0, g_p_0 ≤ 4, g_p_0 ≥ g_a_0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_a = 0, mem_a.0 = 0, mem_x = 0}
 mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
 mem_x ∊ [0; 0]
 
 
@@ -803,11 +1200,13 @@ Analyzing function main
   
 Memory ranges:
   mem_a: [0; 0]
+  mem_a.0: [0; 0]
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_a = 0, mem_x = 0}
+{g_a_0 ≥ 0, g_p_0 ≤ 4, g_p_0 ≥ g_a_0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_a = 0, mem_a.0 = 0, mem_x = 0}
 mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
 mem_x ∊ [0; 0]
 
 
@@ -823,10 +1222,32 @@ Analyzing function main
   
 Memory ranges:
   mem_a: [0; 0]
+  mem_a.0: [0; 0]
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_a = 0, mem_x = 0}
+{g_a_0 ≥ 0, g_p_0 ≤ 4, g_p_0 ≥ g_a_0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_a = 0, mem_a.0 = 0, mem_x = 0}
+mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/loop_init.jazz (on arch armv8a):
+Analyzing function main
+
+
+*** Possible Safety Violation(s):
+  "fail/common/loop_init.jinc", line 6 (4-21): is_init p[0]
+  
+Memory ranges:
+  mem_a: [0; 0]
+  mem_x: [0; 0]
+  
+* Rel:
+{g_a_0 ≥ 0, g_p_0 ≤ 4, g_p_0 ≥ g_a_0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_a = 0, mem_x = 0}
 mem_a ∊ [0; 0]
 mem_x ∊ [0; 0]
 
@@ -843,11 +1264,13 @@ Analyzing function main
   
 Memory ranges:
   mem_a: [0; 0]
+  mem_a.0: [0; 0]
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 4294967295, mem_a = 0, mem_x = 0}
+{g_a_0 ≥ 0, g_p_0 ≤ 4, g_p_0 ≥ g_a_0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_a = 0, mem_a.0 = 0, mem_x = 0}
 mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
 mem_x ∊ [0; 0]
 
 
@@ -866,14 +1289,14 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/mod_index_oob.jazz (on arch arm-m4):
+File fail/common/mod_index_oob.jazz (on arch cortex-m3):
 Analyzing function mod_index_oob
 
 
@@ -885,7 +1308,45 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+mem_a ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/mod_index_oob.jazz (on arch cortex-m4):
+Analyzing function mod_index_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/common/mod_index_oob.jazz", line 12 (4-17): is_init m[t % 3]
+  "fail/common/mod_index_oob.jazz", line 12 (4-17): in_bound: m[t % 3] (length 8 U8)
+  
+Memory ranges:
+  mem_a: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+mem_a ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/mod_index_oob.jazz (on arch armv8.1m):
+Analyzing function mod_index_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/common/mod_index_oob.jazz", line 12 (4-17): is_init m[t % 3]
+  "fail/common/mod_index_oob.jazz", line 12 (4-17): in_bound: m[t % 3] (length 8 U8)
+  
+Memory ranges:
+  mem_a: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -904,7 +1365,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -923,7 +1384,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -942,7 +1403,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
 mem_a ∊ [0; 0]
 mem_b ∊ [0; 0]
 
@@ -950,7 +1411,7 @@ mem_b ∊ [0; 0]
 
 Program is not safe!
 
-File fail/common/mod_index_uninit.jazz (on arch arm-m4):
+File fail/common/mod_index_uninit.jazz (on arch cortex-m3):
 Analyzing function mod_index_uninit
 
 
@@ -962,7 +1423,47 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
+mem_a ∊ [0; 0]
+mem_b ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/mod_index_uninit.jazz (on arch cortex-m4):
+Analyzing function mod_index_uninit
+
+
+*** Possible Safety Violation(s):
+  "fail/common/mod_index_uninit.jazz", line 13 (4-24): is_init m[(t + 1) % 2]
+  
+Memory ranges:
+  mem_a: [0; 0]
+  mem_b: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
+mem_a ∊ [0; 0]
+mem_b ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/mod_index_uninit.jazz (on arch armv8.1m):
+Analyzing function mod_index_uninit
+
+
+*** Possible Safety Violation(s):
+  "fail/common/mod_index_uninit.jazz", line 13 (4-24): is_init m[(t + 1) % 2]
+  
+Memory ranges:
+  mem_a: [0; 0]
+  mem_b: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
 mem_a ∊ [0; 0]
 mem_b ∊ [0; 0]
 
@@ -982,7 +1483,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
 mem_a ∊ [0; 0]
 mem_b ∊ [0; 0]
 
@@ -1002,7 +1503,7 @@ Memory ranges:
   mem_b: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, inv_b ≤ 4294967295, inv_b ≥ 0, mem_a = 0, mem_b = 0}
 mem_a ∊ [0; 0]
 mem_b ∊ [0; 0]
 
@@ -1021,14 +1522,14 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/mod_range_neg.jazz (on arch arm-m4):
+File fail/common/mod_range_neg.jazz (on arch cortex-m3):
 Analyzing function mod_range_neg
 
 
@@ -1039,7 +1540,43 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+mem_w ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/mod_range_neg.jazz (on arch cortex-m4):
+Analyzing function mod_range_neg
+
+
+*** Possible Safety Violation(s):
+  "fail/common/mod_range_neg.jazz", line 14 (4-34): in_bound: m[((uint) w - 1) % 2 + 1] (length 8 U8)
+  
+Memory ranges:
+  mem_w: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+mem_w ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/mod_range_neg.jazz (on arch armv8.1m):
+Analyzing function mod_range_neg
+
+
+*** Possible Safety Violation(s):
+  "fail/common/mod_range_neg.jazz", line 14 (4-34): in_bound: m[((uint) w - 1) % 2 + 1] (length 8 U8)
+  
+Memory ranges:
+  mem_w: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
@@ -1057,7 +1594,7 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
@@ -1075,7 +1612,7 @@ Memory ranges:
   mem_w: [0; 0]
   
 * Rel:
-{inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
+{g_m_0 = 8, inv_w ≤ 4294967295, inv_w ≥ 0, mem_w = 0}
 mem_w ∊ [0; 0]
 
 
@@ -1094,7 +1631,7 @@ Memory ranges:
   mem_t: [0; 0]
   
 * Rel:
-{mem_t = 0}
+{g_t_0 = 12, mem_t = 0}
 mem_t ∊ [0; 0]
 
 
@@ -1111,10 +1648,14 @@ Analyzing function f
   
 Memory ranges:
   mem_t: [0; 0]
+  mem_t.0: [0; 0]
+  mem_t.1: [0; 0]
   
 * Rel:
-{mem_t = 0}
+{g_t_0 = 12, mem_t = 0, mem_t.0 = 0, mem_t.1 = 0}
 mem_t ∊ [0; 0]
+mem_t.0 ∊ [0; 0]
+mem_t.1 ∊ [0; 0]
 
 
 
@@ -1130,10 +1671,14 @@ Analyzing function f
   
 Memory ranges:
   mem_t: [0; 0]
+  mem_t.0: [0; 0]
+  mem_t.1: [0; 0]
   
 * Rel:
-{mem_t = 0}
+{g_t_0 = 12, mem_t = 0, mem_t.0 = 0, mem_t.1 = 0}
 mem_t ∊ [0; 0]
+mem_t.0 ∊ [0; 0]
+mem_t.1 ∊ [0; 0]
 
 
 
@@ -1149,9 +1694,32 @@ Analyzing function f
   
 Memory ranges:
   mem_t: [0; 0]
+  mem_t.0: [0; 0]
+  mem_t.1: [0; 0]
   
 * Rel:
-{mem_t = 0}
+{g_t_0 = 12, mem_t = 0, mem_t.0 = 0, mem_t.1 = 0}
+mem_t ∊ [0; 0]
+mem_t.0 ∊ [0; 0]
+mem_t.1 ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/not_in_bounds.jazz (on arch armv8a):
+Analyzing function f
+
+
+*** Possible Safety Violation(s):
+  "fail/common/not_in_bounds.jazz", line 2 (2-12): in_bound: t[- 1] (length 8 U8)
+  "fail/common/not_in_bounds.jazz", line 3 (2-11): in_bound: t[2] (length 8 U8)
+  
+Memory ranges:
+  mem_t: [0; 0]
+  
+* Rel:
+{g_t_0 = 12, mem_t = 0}
 mem_t ∊ [0; 0]
 
 
@@ -1168,10 +1736,14 @@ Analyzing function f
   
 Memory ranges:
   mem_t: [0; 0]
+  mem_t.0: [0; 0]
+  mem_t.1: [0; 0]
   
 * Rel:
-{mem_t = 0}
+{g_t_0 = 12, mem_t = 0, mem_t.0 = 0, mem_t.1 = 0}
 mem_t ∊ [0; 0]
+mem_t.0 ∊ [0; 0]
+mem_t.1 ∊ [0; 0]
 
 
 
@@ -1188,14 +1760,14 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615, mem_x = 0}
+{g_buf_0 = 300, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/shiftcast.jazz (on arch arm-m4):
+File fail/common/shiftcast.jazz (on arch cortex-m3):
 Analyzing function f
 
 
@@ -1206,7 +1778,61 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615, mem_x = 0}
+{g_buf_0 = 300, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftcast.jazz (on arch cortex-m4):
+Analyzing function f
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftcast.jazz", line 13 (2-13): in_bound: buf[x] (length 300 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_buf_0 = 300, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftcast.jazz (on arch armv8.1m):
+Analyzing function f
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftcast.jazz", line 13 (2-13): in_bound: buf[x] (length 300 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_buf_0 = 300, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftcast.jazz (on arch armv8a):
+Analyzing function f
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftcast.jazz", line 13 (2-13): in_bound: buf[x] (length 300 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_buf_0 = 300, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -1224,7 +1850,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615, mem_x = 0}
+{g_buf_0 = 300, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -1249,7 +1875,61 @@ mem_inlen ∊ [0; 0]
 
 Program is not safe!
 
-File fail/common/shiftfalse.jazz (on arch arm-m4):
+File fail/common/shiftfalse.jazz (on arch cortex-m3):
+Analyzing function shift
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftfalse.jazz", line 9 (2-42): n *64u (64u) 64 +64u (64u) 64 <=u inlen
+  
+Memory ranges:
+  mem_inlen: [0; 0]
+  
+* Rel:
+{inv_inlen ≤ 18446744073709551615, inv_inlen ≥ 0, mem_inlen = 0}
+mem_inlen ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftfalse.jazz (on arch cortex-m4):
+Analyzing function shift
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftfalse.jazz", line 9 (2-42): n *64u (64u) 64 +64u (64u) 64 <=u inlen
+  
+Memory ranges:
+  mem_inlen: [0; 0]
+  
+* Rel:
+{inv_inlen ≤ 18446744073709551615, inv_inlen ≥ 0, mem_inlen = 0}
+mem_inlen ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftfalse.jazz (on arch armv8.1m):
+Analyzing function shift
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftfalse.jazz", line 9 (2-42): n *64u (64u) 64 +64u (64u) 64 <=u inlen
+  
+Memory ranges:
+  mem_inlen: [0; 0]
+  
+* Rel:
+{inv_inlen ≤ 18446744073709551615, inv_inlen ≥ 0, mem_inlen = 0}
+mem_inlen ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftfalse.jazz (on arch armv8a):
 Analyzing function shift
 
 
@@ -1296,14 +1976,14 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615, mem_x = 0}
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/shiftnarrow.jazz (on arch arm-m4):
+File fail/common/shiftnarrow.jazz (on arch cortex-m3):
 Analyzing function narrow
 
 
@@ -1314,7 +1994,61 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615, mem_x = 0}
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftnarrow.jazz (on arch cortex-m4):
+Analyzing function narrow
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftnarrow.jazz", line 8 (2-38): (64u) n *64u (64u) 64 <=u x
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftnarrow.jazz (on arch armv8.1m):
+Analyzing function narrow
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftnarrow.jazz", line 8 (2-38): (64u) n *64u (64u) 64 <=u x
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/shiftnarrow.jazz (on arch armv8a):
+Analyzing function narrow
+
+
+*** Possible Safety Violation(s):
+  "fail/common/shiftnarrow.jazz", line 8 (2-38): (64u) n *64u (64u) 64 <=u x
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -1332,7 +2066,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615, mem_x = 0}
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
 mem_x ∊ [0; 0]
 
 
@@ -1351,14 +2085,14 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/sint_index.jazz (on arch arm-m4):
+File fail/common/sint_index.jazz (on arch cortex-m3):
 Analyzing function sint_index
 
 
@@ -1370,7 +2104,45 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+mem_a ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/sint_index.jazz (on arch cortex-m4):
+Analyzing function sint_index
+
+
+*** Possible Safety Violation(s):
+  "fail/common/sint_index.jazz", line 11 (2-31): is_init m[(sint) w - 4294967295]
+  "fail/common/sint_index.jazz", line 11 (2-31): in_bound: m[(sint) w - 4294967295] (length 8 U8)
+  
+Memory ranges:
+  mem_a: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+mem_a ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/sint_index.jazz (on arch armv8.1m):
+Analyzing function sint_index
+
+
+*** Possible Safety Violation(s):
+  "fail/common/sint_index.jazz", line 11 (2-31): is_init m[(sint) w - 4294967295]
+  "fail/common/sint_index.jazz", line 11 (2-31): in_bound: m[(sint) w - 4294967295] (length 8 U8)
+  
+Memory ranges:
+  mem_a: [0; 0]
+  
+* Rel:
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -1389,7 +2161,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -1408,7 +2180,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 8, inv_a ≤ 4294967295, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -1423,13 +2195,13 @@ Analyzing function swap_index
   "fail/common/swap_index.jazz", line 13 (2-24): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 8}
 
 
 
 Program is not safe!
 
-File fail/common/swap_index.jazz (on arch arm-m4):
+File fail/common/swap_index.jazz (on arch cortex-m3):
 Analyzing function swap_index
 
 
@@ -1437,7 +2209,35 @@ Analyzing function swap_index
   "fail/common/swap_index.jazz", line 13 (2-24): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 8}
+
+
+
+Program is not safe!
+
+File fail/common/swap_index.jazz (on arch cortex-m4):
+Analyzing function swap_index
+
+
+*** Possible Safety Violation(s):
+  "fail/common/swap_index.jazz", line 13 (2-24): in_bound: t[x] (length 16 U8)
+  
+* Rel:
+{g_t_0 = 8}
+
+
+
+Program is not safe!
+
+File fail/common/swap_index.jazz (on arch armv8.1m):
+Analyzing function swap_index
+
+
+*** Possible Safety Violation(s):
+  "fail/common/swap_index.jazz", line 13 (2-24): in_bound: t[x] (length 16 U8)
+  
+* Rel:
+{g_t_0 = 8}
 
 
 
@@ -1451,7 +2251,7 @@ Analyzing function swap_index
   "fail/common/swap_index.jazz", line 13 (2-24): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 8}
 
 
 
@@ -1465,7 +2265,7 @@ Analyzing function swap_index
   "fail/common/swap_index.jazz", line 13 (2-24): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 8}
 
 
 
@@ -1482,14 +2282,14 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_a_0 = 8, g_b_0 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
 
 Program is not safe!
 
-File fail/common/swap_init.jazz (on arch arm-m4):
+File fail/common/swap_init.jazz (on arch cortex-m3):
 Analyzing function swap_init
 
 
@@ -1500,7 +2300,43 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_a_0 = 8, g_b_0 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+mem_v ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/swap_init.jazz (on arch cortex-m4):
+Analyzing function swap_init
+
+
+*** Possible Safety Violation(s):
+  "fail/common/swap_init.jazz", line 10 (2-11): is_init b[0]
+  
+Memory ranges:
+  mem_v: [0; 0]
+  
+* Rel:
+{g_a_0 = 8, g_b_0 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+mem_v ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/common/swap_init.jazz (on arch armv8.1m):
+Analyzing function swap_init
+
+
+*** Possible Safety Violation(s):
+  "fail/common/swap_init.jazz", line 10 (2-11): is_init b[0]
+  
+Memory ranges:
+  mem_v: [0; 0]
+  
+* Rel:
+{g_a_0 = 8, g_b_0 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
@@ -1518,7 +2354,7 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_a_0 = 8, g_b_0 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
@@ -1536,7 +2372,7 @@ Memory ranges:
   mem_v: [0; 0]
   
 * Rel:
-{inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
+{g_a_0 = 8, g_b_0 = 0, inv_v ≤ 18446744073709551615, inv_v ≥ 0, mem_v = 0}
 mem_v ∊ [0; 0]
 
 
@@ -1551,13 +2387,13 @@ Analyzing function swap_oob
   "fail/common/swap_oob.jazz", line 12 (2-11): in_bound: t[y] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
 
 
 
 Program is not safe!
 
-File fail/common/swap_oob.jazz (on arch arm-m4):
+File fail/common/swap_oob.jazz (on arch cortex-m3):
 Analyzing function swap_oob
 
 
@@ -1565,7 +2401,35 @@ Analyzing function swap_oob
   "fail/common/swap_oob.jazz", line 12 (2-11): in_bound: t[y] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
+
+
+
+Program is not safe!
+
+File fail/common/swap_oob.jazz (on arch cortex-m4):
+Analyzing function swap_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/common/swap_oob.jazz", line 12 (2-11): in_bound: t[y] (length 16 U8)
+  
+* Rel:
+{g_t_0 = 16}
+
+
+
+Program is not safe!
+
+File fail/common/swap_oob.jazz (on arch armv8.1m):
+Analyzing function swap_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/common/swap_oob.jazz", line 12 (2-11): in_bound: t[y] (length 16 U8)
+  
+* Rel:
+{g_t_0 = 16}
 
 
 
@@ -1579,7 +2443,7 @@ Analyzing function swap_oob
   "fail/common/swap_oob.jazz", line 12 (2-11): in_bound: t[y] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
 
 
 
@@ -1593,7 +2457,7 @@ Analyzing function swap_oob
   "fail/common/swap_oob.jazz", line 12 (2-11): in_bound: t[y] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 16}
 
 
 
@@ -1655,6 +2519,20 @@ Analyzing function wint_overflow
 
 Program is not safe!
 
+File fail/common/wint_overflow.jazz (on arch armv8a):
+Analyzing function wint_overflow
+
+
+*** Possible Safety Violation(s):
+  "fail/common/wint_overflow.jazz", line 3 (28-48): 137 ∈ [-128; 127]
+  
+* Rel:
+⊤
+
+
+
+Program is not safe!
+
 File fail/common/wint_overflow.jazz (on arch riscv):
 Analyzing function wint_overflow
 
@@ -1678,11 +2556,19 @@ Analyzing function main
   
 Memory ranges:
   mem_a: [0; 0]
+  mem_a.0: [0; 0]
+  mem_a.1: [0; 0]
+  mem_a.2: [0; 0]
+  mem_a.3: [0; 0]
   mem_i: [0; 0]
   
 * Rel:
-{inv_i ≤ 4294967295, inv_i ≥ 0, mem_a = 0, mem_i = 0}
+{g_a_0 = 16, inv_i ≤ 4294967295, inv_i ≥ 0, mem_a = 0, mem_a.0 = 0, mem_a.1 = 0, mem_a.2 = 0, mem_a.3 = 0, mem_i = 0}
 mem_a ∊ [0; 0]
+mem_a.0 ∊ [0; 0]
+mem_a.1 ∊ [0; 0]
+mem_a.2 ∊ [0; 0]
+mem_a.3 ∊ [0; 0]
 mem_i ∊ [0; 0]
 
 
@@ -1700,7 +2586,7 @@ Memory ranges:
   mem_pt: [0; 5]
   
 * Rel:
-{mem_pt ≥ 0, inv_pt ≥ 0, mem_pt ≤ 5, inv_pt ≤ 4294967295}
+{inv_pt ≤ 4294967295, inv_pt ≥ 0, mem_pt ≤ 5, mem_pt ≥ 0}
 mem_pt ∊ [0; 5]
 
 * Alignment: pt 32; 
@@ -1718,7 +2604,7 @@ Memory ranges:
   mem_pt: [0; 60]
   
 * Rel:
-{mem_pt ≤ 60, inv_pt ≤ 4294967295, inv_pt ≥ 0, mem_pt ≥ 0}
+{inv_pt ≤ 4294967295, inv_pt ≥ 0, mem_pt ≤ 60, mem_pt ≥ 0}
 mem_pt ∊ [0; 60]
 
 
@@ -1758,7 +2644,7 @@ Memory ranges:
   mem_x3: [0; 0]
   
 * Rel:
-{inv_len ≤ 18446744073709551615, inv_x3 ≥ 0, inv_x2 ≥ 0, inv_len ≥ 0, inv_x1 ≥ 0, inv_x0 ≥ 0, inv_x3 ≤ 4294967295, inv_x2 ≤ 4294967295, inv_x1 ≤ 4294967295, inv_x0 ≤ 4294967295, mem_x3 = 0, mem_x2 = 0, mem_x1 = 0, mem_x0 = 0, mem_len = 0}
+{g_tmp_0 = 16, inv_len ≤ 18446744073709551615, inv_len ≥ 0, inv_x0 ≤ 4294967295, inv_x0 ≥ 0, inv_x1 ≤ 4294967295, inv_x1 ≥ 0, inv_x2 ≤ 4294967295, inv_x2 ≥ 0, inv_x3 ≤ 4294967295, inv_x3 ≥ 0, mem_len = 0, mem_x0 = 0, mem_x1 = 0, mem_x2 = 0, mem_x3 = 0}
 mem_len ∊ [0; 0]
 mem_x0 ∊ [0; 0]
 mem_x1 ∊ [0; 0]
@@ -1781,7 +2667,7 @@ Memory ranges:
   mem_i: [0; 0]
   
 * Rel:
-{inv_i ≤ 18446744073709551615, inv_i ≥ 0, mem_a = 0, mem_i = 0}
+{g_a_0 = 4, inv_i ≤ 18446744073709551615, inv_i ≥ 0, mem_a = 0, mem_i = 0}
 mem_a ∊ [0; 0]
 mem_i ∊ [0; 0]
 
@@ -1800,7 +2686,7 @@ Memory ranges:
   mem_pt: [0; 9]
   
 * Rel:
-{mem_pt ≥ 0, inv_pt ≥ 0, mem_pt ≤ 9, inv_pt ≤ 18446744073709551615}
+{inv_pt ≤ 18446744073709551615, inv_pt ≥ 0, mem_pt ≤ 9, mem_pt ≥ 0}
 mem_pt ∊ [0; 9]
 
 * Alignment: pt 64; 
@@ -1818,7 +2704,7 @@ Memory ranges:
   mem_pt: [0; 120]
   
 * Rel:
-{mem_pt ≤ 120, inv_pt ≤ 18446744073709551615, inv_pt ≥ 0, mem_pt ≥ 0}
+{inv_pt ≤ 18446744073709551615, inv_pt ≥ 0, mem_pt ≤ 120, mem_pt ≥ 0}
 mem_pt ∊ [0; 120]
 
 
@@ -1836,7 +2722,7 @@ Memory ranges:
   mem_bound: [0; 0]
   
 * Rel:
-{inv_bound ≤ 18446744073709551615, inv_bound ≥ 0, mem_bound = 0}
+{18446744073709551615·g_t_0 ≥ 32·inv_bound, 8·inv_bound ≥ g_t_0, g_t_0 ≤ 32, mem_bound = 0}
 mem_bound ∊ [0; 0]
 
 
@@ -1854,7 +2740,7 @@ Memory ranges:
   mem_x: [-1/0; inf]
   
 * Rel:
-{inv_x ≥ 0, inv_x ≤ 18446744073709551615}
+{inv_x ≤ 18446744073709551615, inv_x ≥ 0}
 
 
 
@@ -1908,7 +2794,7 @@ Memory ranges:
   mem_a: [0; 0]
   
 * Rel:
-{inv_a ≤ 18446744073709551615, inv_a ≥ 0, mem_a = 0}
+{g_m_0 = 16, inv_a ≤ 18446744073709551615, inv_a ≥ 0, mem_a = 0}
 mem_a ∊ [0; 0]
 
 
@@ -1960,7 +2846,7 @@ Memory ranges:
   mem_len: [0; 0]
   
 * Rel:
-{inv_len ≤ 18446744073709551615, inv_input ≤ 18446744073709551615, inv_input ≥ 0, inv_len ≥ mem_input, mem_input ≥ 0, mem_len = 0}
+{g_s_0 = inv_len + 1, g_s_0 ≤ 18446744073709551616, g_s_0 ≥ mem_input + 1, inv_input ≤ 18446744073709551615, inv_input ≥ 0, mem_input ≥ 0, mem_len = 0}
 mem_input ∊ [0; 18446744073709551615]
 mem_len ∊ [0; 0]
 
@@ -2006,7 +2892,7 @@ Analyzing function mul_index
   "fail/x86-64/mul_index.jazz", line 13 (2-38): in_bound: t[x] (length 16 U8)
   
 * Rel:
-⊤
+{g_t_0 = 8}
 
 
 
@@ -2023,7 +2909,98 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-⊤
+{g_s_0 = 64}
+
+
+
+Program is not safe!
+
+File fail/x86-64/protect_loop_oob.jazz (on arch x86-64):
+Analyzing function protect_loop_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/x86-64/protect_loop_oob.jazz", line 18 (4-13): in_bound: a[i] (length 16 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_a_0 = 16, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/x86-64/protect_oob.jazz (on arch x86-64):
+Analyzing function protect_oob
+
+
+*** Possible Safety Violation(s):
+  "fail/x86-64/protect_oob.jazz", line 13 (2-11): is_init a[i]
+  "fail/x86-64/protect_oob.jazz", line 13 (2-11): in_bound: a[i] (length 16 U8)
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_a_0 = 16, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/x86-64/protect_ptr_uninit.jazz (on arch x86-64):
+Analyzing function protect_ptr_uninit
+
+
+*** Possible Safety Violation(s):
+  "fail/x86-64/protect_ptr_uninit.jazz", line 15 (2-11): is_init p[0]
+  
+Memory ranges:
+  mem_x: [0; 0]
+  
+* Rel:
+{g_p_0 = 0, g_q_0 = 0, g_s_0 = 16, g_t_0 = 0, inv_x ≤ 18446744073709551615, inv_x ≥ 0, mem_x = 0}
+mem_x ∊ [0; 0]
+
+
+
+Program is not safe!
+
+File fail/x86-64/range_space.jazz (on arch x86-64):
+Analyzing function range_space
+
+
+*** Possible Safety Violation(s):
+  range_space return: bounded memory range of in
+  
+Memory ranges:
+  mem_in: [0; 18446744073709551630]
+  
+* Rel:
+{inv_in ≤ 18446744073709551615, inv_in ≥ 0, mem_in ≤ 18446744073709551630, mem_in ≥ 0}
+mem_in ∊ [0; 18446744073709551630]
+
+
+
+Program is not safe!
+
+File fail/x86-64/range_whole.jazz (on arch x86-64):
+Analyzing function range_whole
+
+
+*** Possible Safety Violation(s):
+  range_whole return: bounded memory range of in
+  
+Memory ranges:
+  mem_in: [0; 18446744073709551616]
+  
+* Rel:
+{inv_in ≤ 18446744073709551615, inv_in ≥ 0, mem_in ≤ 18446744073709551616, mem_in ≥ 0}
+mem_in ∊ [0; 18446744073709551616]
 
 
 
@@ -2041,7 +3018,7 @@ Memory ranges:
   mem_y: [0; 0]
   
 * Rel:
-{inv_y ≥ 0, inv_x ≥ 0, inv_x ≤ 65535, inv_y ≤ 65535, mem_x = 0, mem_y = 0}
+{inv_x ≤ 65535, inv_x ≥ 0, inv_y ≤ 65535, inv_y ≥ 0, mem_x = 0, mem_y = 0}
 mem_x ∊ [0; 0]
 mem_y ∊ [0; 0]
 
@@ -2057,7 +3034,7 @@ Analyzing function string_value
   "fail/x86-64/slice_init.jazz", line 13 (2-11): in_bound: a[x] (length 32 U8)
   
 * Rel:
-⊤
+{g_a_0 = 32, g_t_0 = 1}
 
 
 
@@ -2070,7 +3047,7 @@ Analyzing function string_offset
   "fail/x86-64/slice_init.jinc", line 54 (2-25): is_init t[0]
   
 * Rel:
-⊤
+{g_t_0 = 0}
 
 
 
@@ -2087,7 +3064,7 @@ Memory ranges:
   mem_x: [0; 0]
   
 * Rel:
-{inv_off ≥ 0, inv_x ≥ 0, inv_x ≤ 4294967295, inv_off ≤ 4294967295, mem_off = 0, mem_x = 0}
+{g_a_0 ≥ 0, g_b_0 ≤ 4, g_b_0 ≥ g_a_0, g_s_0 = 4, inv_off ≤ 4294967295, inv_off ≥ 0, inv_x ≤ 4294967295, inv_x ≥ 0, mem_off = 0, mem_x = 0}
 mem_off ∊ [0; 0]
 mem_x ∊ [0; 0]
 
@@ -2105,7 +3082,7 @@ Memory ranges:
   mem_off: [0; 0]
   
 * Rel:
-{inv_off ≥ 0, inv_off ≤ 4294967295, mem_off = 0}
+{g_t_0 = 0, g_u_0 = 0, inv_off ≤ 4294967295, inv_off ≥ 0, mem_off = 0}
 mem_off ∊ [0; 0]
 
 
@@ -2122,7 +3099,7 @@ Memory ranges:
   mem_off: [0; 0]
   
 * Rel:
-{inv_off ≥ 0, inv_off ≤ 4294967295, mem_off = 0}
+{g_e_0 = 0, g_s_0 = 4, inv_off ≤ 4294967295, inv_off ≥ 0, mem_off = 0}
 mem_off ∊ [0; 0]
 
 
