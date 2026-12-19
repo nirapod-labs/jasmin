@@ -138,7 +138,7 @@ let do_toec
 
 (*--------------------------------------------------------------------- *)
 (* The safety model: the safety conditions of the program as assertions
-   ([Safety.sc_prog]), with explicit initialisation masks for EasyCrypt
+   ([Toec_prog.safety_uprog]), with explicit initialisation masks for EasyCrypt
    ([Safety_mask]). A function without a contract gets the default one: its
    array parameters are initialised on entry and its array results on
    exit. *)
@@ -177,10 +177,13 @@ let do_safety
        and type rflag = rflag
        and type cond = cond
        and type asm_op = asm_op
-       and type extra_op = extra_op) prog =
+       and type extra_op = extra_op) ~arrays_by_size prog =
   let prog = add_default_contracts prog in
   let cp = Conv.cuprog_of_prog prog in
-  let cp = Safety.sc_prog Arch.asmOp Arch.pointer_data Arch.msf_size cp in
+  let cp =
+    Toec_prog.safety_uprog Arch.asmOp Arch.pointer_data Arch.msf_size
+      Conv.fresh_var_ident arrays_by_size cp
+  in
   let cp = catch_error cp in
   Safety_mask.mask_prog (Conv.prog_of_cuprog cp)
 

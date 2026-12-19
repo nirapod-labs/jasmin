@@ -60,11 +60,13 @@ let parse_and_extract arch call_conv idirs =
     (* The safety conditions are stated on the program as written, then the
        loops are put in the form the extraction expects. *)
     let prog = parse_and_compile (module A) ~wi2i:true pass file idirs in
+    let arrays_by_size = amodel = ToEC.BArray in
     let prog =
-      if model = SafetyAnnotations then Compile.do_safety (module A) prog
+      if model = SafetyAnnotations then
+        Compile.do_safety (module A) ~arrays_by_size prog
       else prog
     in
-    let prog = Compile.do_toec (module A) ~arrays_by_size:(amodel = ToEC.BArray) prog in
+    let prog = Compile.do_toec (module A) ~arrays_by_size prog in
     try
       extract_to_file prog arch A.reg_size A.msf_size A.asmOp model amodel
         global_options functions array_dir output output_proof

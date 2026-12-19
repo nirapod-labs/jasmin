@@ -1,0 +1,11 @@
+inline fn fill(reg ptr u64[2] a, reg u64 x) -> reg ptr u64[2], reg u64 {
+  a[0] = x;
+  a[1] = x;
+  return a, x;
+}
+
+/* The call writes a sub-array and an array cell. */
+export fn main(reg mut ptr u64[4] p, reg u64 x) -> reg ptr u64[4] {
+  p[2:2], p[0] = fill(p[2:2], x);
+  return p;
+}

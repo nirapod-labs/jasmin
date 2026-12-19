@@ -1,5 +1,5 @@
 From Coq Require Import Uint63.
-Require Import toec_for toec_while normalize_calls for_to_while toec_cast toec_norm_cond.
+Require Import toec_for toec_while normalize_calls for_to_while toec_cast toec_norm_cond safety.
 Import compiler_util expr.
 
 #[local] Instance toec_LoopCounter : LoopCounter :=
@@ -23,5 +23,12 @@ Definition toec_prog {pT : progT} (p : prog) : cexec prog :=
 
 Definition toec_uprog : _uprog -> cexec _uprog :=
   toec_prog : (@prog _ _ progUnit -> _).
+
+(* The safety conditions of a program as assertions. [sc_prog] accepts the
+   calls that [normalize_calls_prog] produces, which write only variables. *)
+Definition safety_uprog (p : _uprog) : cexec _uprog :=
+  Let p := (normalize_calls_prog fresh_var_ident arrays_by_size
+              : @prog _ _ progUnit -> cexec (@prog _ _ progUnit)) p in
+  sc_prog p.
 
 End TOEC.
