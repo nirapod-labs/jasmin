@@ -20,6 +20,7 @@ Require Import
   array_copy
   array_expansion
   array_init
+  clear_registers
   constant_prop
   dead_calls
   lower_spill
@@ -123,6 +124,7 @@ Variant compiler_step :=
   | DeadCode_RegAllocation      : compiler_step
   | Linearization               : compiler_step
   | StackZeroization            : compiler_step
+  | ClearRegisters              : compiler_step
   | Tunneling                   : compiler_step
   | Assembly                    : compiler_step.
 
@@ -161,6 +163,7 @@ Definition compiler_step_list := [::
   ; DeadCode_RegAllocation
   ; Linearization
   ; StackZeroization
+  ; ClearRegisters
   ; Tunneling
   ; Assembly
 ].
@@ -204,6 +207,7 @@ Record compiler_params
   spill_to_mmx     : var -> bool;
   slh_info         : _uprog → funname → seq slh_t * seq slh_t;
   stack_zero_info  : funname -> option (stack_zero_strategy * option wsize);
+  clear_registers_info : funname -> option clear_registers_strategy;
   dead_vars_ufd    : _ufun_decl -> instr_info -> Sv.t;
     (* This analyzes a function body and associates to each instruction,
        identified by its instr_info, the set of variables that become dead after
@@ -502,6 +506,11 @@ Definition compiler_back_end entries (pd: sprog) :=
   in
   Let pl := stack_zeroization_lprog aparams.(ap_szp) szs_of_fn pl in
   Let _ := cparams.(print_linear) StackZeroization pl in
+  (* register clearing                 *)
+  Let pl :=
+    clear_registers_lprog aparams.(ap_crp) cparams.(clear_registers_info) pl
+  in
+  Let _ := cparams.(print_linear) ClearRegisters pl in
   (* tunneling                         *)
   Let pl := tunnel_program pl in
   Let _ := cparams.(print_linear) Tunneling pl in

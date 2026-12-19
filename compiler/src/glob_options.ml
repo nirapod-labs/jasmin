@@ -71,6 +71,9 @@ let stack_zero_size = ref None
 let set_stack_zero_size s = stack_zero_size := Some (Annot.ws_of_string s)
 let dit = ref false
 
+let clear_registers = ref None
+let set_clear_registers crs () = clear_registers := Some crs
+
 let callee_saved_strategy_options =
   [ "tight", CSS_Tight; "pessimistic", CSS_Pessimistic; "optimistic", CSS_Optimistic ]
 
@@ -166,6 +169,7 @@ let print_strings = function
   | Compiler.DeadCode_RegAllocation      -> "rallocd"  , "dead code after register allocation"
   | Compiler.Linearization               -> "linear"   , "linearization"
   | Compiler.StackZeroization            -> "stackzero", "stack zeroization"
+  | Compiler.ClearRegisters              -> "clearregs", "register clearing"
   | Compiler.Tunneling                   -> "tunnel"   , "tunneling"
   | Compiler.Assembly                    -> "asm"      , "generation of assembly"
 
@@ -229,6 +233,12 @@ let options = [
       Arg.Symbol (List.map fst Annot.ws_strings, set_stack_zero_size),
       " Select stack zeroization size for export functions";
     "-dit", Arg.Set dit, " Set PSTATE.DIT in export functions (armv8a)";
+    "-clear-regs",
+      Arg.Unit (set_clear_registers Clear_registers.CRSregs),
+      " Clear the caller-saved registers that are not results, and set the flags to fixed values, at the end of export functions";
+    "-clear-regs-fence",
+      Arg.Unit (set_clear_registers Clear_registers.CRSregs_fence),
+      " Same as -clear-regs, followed by a speculation barrier";
     "-pliveness", Arg.Set print_liveness, " Print liveness information during register allocation"
   ] @  List.map print_option Compiler.compiler_step_list @ List.map stop_after_option Compiler.compiler_step_list
 

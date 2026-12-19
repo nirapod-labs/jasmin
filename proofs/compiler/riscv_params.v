@@ -275,6 +275,7 @@ Definition riscv_params : architecture_params :=
     ap_agp := riscv_agparams;
     ap_lap := riscv_laparams;
     ap_szp := riscv_szparams;
+    ap_crp := clear_registers.clear_registers_unsupported;
     ap_shp := riscv_shparams;
     ap_is_move_op := riscv_is_move_op;
   |}.

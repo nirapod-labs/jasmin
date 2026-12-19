@@ -7,6 +7,7 @@ Require Import
   expr
   fexpr.
 Require Import
+  clear_registers
   linearization
   lowering
   stack_alloc_params
@@ -286,6 +287,98 @@ Definition x86_szparams : stack_zeroization_params :=
   |}.
 
 (* ------------------------------------------------------------------------ *)
+(* Register clearing parameters. *)
+
+(* Every general-purpose register except RSP, and every XMM register. All
+   are caller-saved under System V. The pass removes results and registers
+   that the calling convention marks callee-saved: RBX, RBP, R12-R15 and,
+   under Windows, RDI, RSI, XMM6-XMM15. *)
+Definition x86_clear_regs : seq var :=
+  map to_var [:: RAX; RCX; RDX; RBX; RBP; RSI; RDI;
+                 R8; R9; R10; R11; R12; R13; R14; R15 ]
+  ++ map to_var xmm_registers.
+
+(* MMX registers are cleared only in exports that may write them. Code can
+   put secrets there with #spill_to_mmx. Writing one switches the x87 unit
+   to MMX mode, which the System V ABI forbids at the return of a function. *)
+Definition x86_clear_regs_if_written : seq var := map to_var regxs.
+
+Definition x86_clear_flags : seq (var * bool) :=
+  [:: (to_var OF, false); (to_var CF, false); (to_var SF, false);
+      (to_var PF, true); (to_var ZF, true) ].
+
+Definition x86_clear_lflags : seq lexpr :=
+  map (fun f => LLvar (mk_var_i (to_var f))) [:: OF; CF; SF; PF; ZF ].
+
+(* [x = #set0()], as [xor r32, r32] or [vpxor ymm, ymm, ymm], reads nothing.
+   Its 256-bit form clears the whole YMM register. *)
+Definition x86_clear_reg (x : var) : cexec linstr_r :=
+  let xi := LLvar (mk_var_i x) in
+  if vtype x == aword U64 then
+    ok (Lopn (x86_clear_lflags ++ [:: xi ]) (Oasm (ExtOp (Oset0 U64))) [::])
+  else if vtype x == aword U256 then
+    ok (Lopn [:: xi ] (Oasm (ExtOp (Oset0 U256))) [::])
+  else Error (clear_registers.E.error (compiler_util.pp_s "unexpected register type")).
+
+Definition x86_gp_regs (xs : seq var) : seq var := [seq x <- xs | ~~ is_regx x ].
+Definition x86_mmx_regs (xs : seq var) : seq var := [seq x <- xs | is_regx x ].
+
+(* [x = #MOVX_64(r)], where [r] holds 0. MOVX is the model's instruction
+   that moves a general-purpose register to an MMX register. Its 64-bit form,
+   [movq mm, r64], sets the whole MMX register. *)
+Definition x86_clear_regx (r x : var) : linstr_r :=
+  Lopn [:: LLvar (mk_var_i x) ] (Ox86 (MOVX U64)) [:: Rexpr (Fvar (mk_var_i r)) ].
+
+Definition x86_emms : linstr_r := Lopn [::] (Ox86 EMMS) [::].
+
+Definition x86_clear_cmp (r : var) : linstr_r :=
+  let ri := Rexpr (Fvar (mk_var_i r)) in
+  Lopn x86_clear_lflags (Ox86 (CMP U64)) [:: ri; ri ].
+
+Definition x86_clear_fence (crs : clear_registers_strategy) : seq linstr_r :=
+  if crs is CRSregs_fence then [:: Lopn [::] (Ox86 LFENCE) [::] ] else [::].
+
+(* Implementation:
+     x = #set0() for every general-purpose or XMM register x to clear
+     x = #MOVX_64(r) for every MMX register x to clear, then EMMS, if there is
+       an MMX register to clear. Otherwise nothing, since writing an MMX
+       register would itself switch the x87 unit to MMX mode.
+     ?{flags} = #CMP(r, r)
+     LFENCE (strategy CRSregs_fence)
+   where r is the first cleared general-purpose register.
+   EMMS comes after the moves. It leaves MMX registers unchanged and only
+   marks x87 registers empty, which returns the x87 unit to x87 mode. This
+   model has no x87 tag word, so in the proof EMMS has no effect. x87 mode
+   at the return lies outside the model.
+   The comparison sets OF, CF, SF, PF, ZF and AF, which the model omits, to
+   fixed values. After [xor] alone, AF is architecturally undefined. *)
+Definition x86_clear_registers_cmd
+  (crs : clear_registers_strategy) (xs : seq var) : cexec (lcmd * Sv.t) :=
+  if [seq x <- x86_gp_regs xs | vtype x == aword U64 ] is r :: _ then
+    Let cmd := mapM x86_clear_reg (x86_gp_regs xs) in
+    Let _ :=
+      assert (all (fun x => vtype x == aword U64) (x86_mmx_regs xs))
+        (clear_registers.E.error (compiler_util.pp_s "unexpected register type"))
+    in
+    let emms := if x86_mmx_regs xs is [::] then [::] else [:: x86_emms ] in
+    let cmd :=
+      map (MkLI dummy_instr_info)
+        (cmd ++ map (x86_clear_regx r) (x86_mmx_regs xs)
+             ++ emms ++ x86_clear_cmp r :: x86_clear_fence crs)
+    in
+    let vars := sv_of_list fst x86_clear_flags in
+    ok (cmd, Sv.union (sv_of_list id xs) vars)
+  else Error (clear_registers.E.error (compiler_util.pp_s "no general-purpose register to clear")).
+
+Definition x86_crparams : clear_registers_params :=
+  {|
+    crp_regs := x86_clear_regs;
+    crp_regs_if_written := x86_clear_regs_if_written;
+    crp_flags := x86_clear_flags;
+    crp_cmd := x86_clear_registers_cmd;
+  |}.
+
+(* ------------------------------------------------------------------------ *)
 (* Shared parameters. *)
 
 Definition x86_is_move_op (o : asm_op_t) :=
@@ -308,6 +401,7 @@ Definition x86_params : architecture_params :=
     ap_lap := {| lap_lower_address := fun _ p => ok p |};
     ap_agp := x86_agparams;
     ap_szp := x86_szparams;
+    ap_crp := x86_crparams;
     ap_shp := x86_shparams;
     ap_is_move_op := x86_is_move_op;
   |}.

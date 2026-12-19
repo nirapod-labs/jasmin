@@ -12,6 +12,7 @@ Require Import
   fexpr
   shift_kind.
 Require Import
+  clear_registers
   lea
   linearization
   lower_glob_load
@@ -419,6 +420,57 @@ Definition armv8a_szparams : stack_zeroization_params :=
   |}.
 
 (* ------------------------------------------------------------------------ *)
+(* Register clearing parameters. *)
+
+(* Caller-saved general-purpose registers R0-R17 under AAPCS64. R18 is not
+   in the model, R19-R29 and SP are callee-saved, and R30 holds the return
+   address. This model has no vector register, so Jasmin code writes none. *)
+Definition armv8a_clear_regs : seq var :=
+  map to_var [:: R0; R1; R2; R3; R4; R5; R6; R7; R8; R9;
+                 R10; R11; R12; R13; R14; R15; R16; R17 ].
+
+Definition armv8a_clear_flags : seq (var * bool) :=
+  [:: (to_var NF, false); (to_var ZF, true); (to_var CF, true);
+      (to_var VF, false) ].
+
+(* [MOV x, #0] reads nothing. *)
+Definition armv8a_clear_reg (x : var) : cexec linstr_r :=
+  if vtype x == aword reg_size then
+    ok (Lopn [:: LLvar (mk_var_i x) ] (Oarmv8a (ARMv8A_op MOV default_opts))
+         [:: Rexpr (fconst reg_size 0) ])
+  else Error (clear_registers.E.error (compiler_util.pp_s "unexpected register type")).
+
+(* Implementation:
+     MOV x, #0 for every register x to clear
+     CMP r, r where r is a cleared register (N=0, Z=1, C=1, V=0)
+     DSB SY; ISB (strategy CRSregs_fence) *)
+Definition armv8a_clear_registers_cmd
+  (crs : clear_registers_strategy) (xs : seq var) : cexec (lcmd * Sv.t) :=
+  if xs is r :: _ then
+    Let cmd := mapM armv8a_clear_reg xs in
+    let ri := Rexpr (Fvar (mk_var_i r)) in
+    let lflags := [seq LLvar (mk_var_i (to_var f)) | f <- rflags ] in
+    let cmp := Lopn lflags (Oarmv8a (ARMv8A_op CMP default_opts)) [:: ri; ri ] in
+    let fence :=
+      if crs is CRSregs_fence then
+        [:: Lopn [::] (Oarmv8a (ARMv8A_op DSB default_opts)) [::]
+          ; Lopn [::] (Oarmv8a (ARMv8A_op ISB default_opts)) [::] ]
+      else [::]
+    in
+    let cmd := map (MkLI dummy_instr_info) (cmd ++ cmp :: fence) in
+    let vars := sv_of_list fst armv8a_clear_flags in
+    ok (cmd, Sv.union (sv_of_list id xs) vars)
+  else Error (clear_registers.E.error (compiler_util.pp_s "no register to clear")).
+
+Definition armv8a_crparams : clear_registers_params :=
+  {|
+    crp_regs := armv8a_clear_regs;
+    crp_regs_if_written := [::];
+    crp_flags := armv8a_clear_flags;
+    crp_cmd := armv8a_clear_registers_cmd;
+  |}.
+
+(* ------------------------------------------------------------------------ *)
 (* Lowering of the loads from a global. *)
 
 Definition armv8a_is_load (o : asm_op_t) : bool :=
@@ -457,6 +509,7 @@ Definition armv8a_params : architecture_params :=
     ap_lap := armv8a_laparams;
     ap_agp := armv8a_agparams;
     ap_szp := armv8a_szparams;
+    ap_crp := armv8a_crparams;
     ap_shp := armv8a_shparams;
     ap_is_move_op := armv8a_is_move_op;
   |}.
