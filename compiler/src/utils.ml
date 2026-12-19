@@ -195,6 +195,7 @@ type model =
   | ConstantTimeGlobal
   | Normal
   | Declassify
+  | SafetyAnnotations
 
 type callee_saved_strategy =
   | CSS_Tight

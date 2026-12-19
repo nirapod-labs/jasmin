@@ -27,3 +27,8 @@
   (applies_to comments)
   (deps
     success/common/comment_annotations.jazz))
+
+(cram
+  (applies_to jasmin2ec_safety)
+  (deps
+    ../jasmin2ec))
